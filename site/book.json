@@ -27,6 +27,7 @@
  "date_released": "2026-12-01",
  "publisher": "Independently published",
  "doi": "10.5281/zenodo.24721640",
+ "concept_doi": "10.5281/zenodo.24721639",
  "language": "en",
  "keywords": [
   "artificial general intelligence",
@@ -67,6 +68,9 @@
   "repository": "https://github.com/VadimSokolov/agi-book",
   "source": "https://github.com/VadimSokolov/agi-book/tree/v1.0.0",
   "doi": "https://doi.org/10.5281/zenodo.24721640",
+  "concept_doi": "https://doi.org/10.5281/zenodo.24721639",
+  "zenodo": "https://zenodo.org/records/24721640",
+  "doi_badge": "https://zenodo.org/badge/DOI/10.5281/zenodo.24721640.svg",
   "icon_pdf": "https://vsokolov.org/books/icon-pdf.svg",
   "icon_github": "https://vsokolov.org/books/icon-github.svg",
   "cover": "https://vsokolov.org/books/agi_book/cover.jpg"
