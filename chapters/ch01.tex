@@ -1,0 +1,121 @@
+\chapter{What Is Artificial Intelligence?}\label{ch:intro}
+
+\section{Three questions}
+
+Every system that is called intelligent answers three questions. What should it compute? How should it learn from experience? And what structure should carry the computation? The first is a question about \emph{algorithms}, the second about \emph{learning}, the third about \emph{architectures}. A chess engine such as AlphaZero searches a game tree (an algorithm), improves its evaluation by self play\index{self play} (learning), and evaluates positions with a deep residual network (an architecture). A large language model\index{language model} predicts the next token with a stack of attention\index{attention} layers (architecture), is trained by stochastic gradient descent\index{stochastic gradient descent} on a cross entropy loss (algorithm), and is aligned by fine tuning on human preferences (learning). The triangle in Figure~\ref{fig:triangle} is the organizing picture of this book.
+
+\figw{ch01_triangle}{The three pillars of AI. Each pillar constrains the other two: an architecture fixes the hypothesis class, a learning principle fixes the objective, and an algorithm fixes what can be computed in finite time.}{fig:triangle}{0.85}
+
+The word ``intelligence'' has been argued over since Turing's 1950 paper \emph{Computing Machinery and Intelligence} \citep{turing1950}. Turing replaced the question ``can machines think?'' with an operational test, the imitation game, and in the same paper anticipated machine learning: rather than program an adult mind, he proposed to build a child machine and educate it. Seventy five years later his proposal is the dominant paradigm. Modern AI systems are not programmed rule by rule; they are given an architecture, a loss function and a very large amount of data, and the rules emerge from optimization.
+
+We adopt a pragmatic definition of learning based AI. \emph{An AI system is a computational procedure that maps inputs to actions, whose mapping is learned from data, and whose quality is judged by the expected utility of its actions.} The last clause makes the definition decision theoretic, and decision theory is Bayesian at its root. That observation is the thread that ties this book together. A system is \emph{general} when the same procedure earns high expected utility across many environments and not in one, and Chapter~\ref{ch:agi} shows that the ideal such procedure is Bayesian learning joined to Bellman's planning.
+
+\section{A short history in four movements}
+
+The history of AI is often told as a sequence of booms and winters. A more useful telling, for our purposes, follows the mathematics.
+
+\subsection{Logic and search, 1950 to 1985}
+
+Shannon's 1950 paper on programming a computer to play chess \citep{shannon1950} introduced the minimax search tree, the evaluation function and the distinction between brute force (type A) and selective (type B) search. Samuel's checkers program \citep{samuel1959} learned its evaluation function by a method that we would now call temporal difference\index{temporal difference} learning. Newell and Simon built theorem provers. The guiding idea was that intelligence is search through a space of symbolic states, guided by heuristics. Search remains central: Monte Carlo tree search\index{Monte Carlo tree search}, which we study in Part V, is the direct descendant of Shannon's tree.
+
+\subsection{Probability and learning, 1985 to 2010}
+
+The second movement replaced hand written rules with probability models. Pearl's Bayesian networks, the EM algorithm\index{EM algorithm} of \citet{dempster1977}, hidden Markov models in speech recognition, and Markov chain Monte Carlo \citep{gelfand1990} gave AI a calculus of uncertainty. Statistical learning theory, support vector machines\index{support vector machine} and boosting gave it a calculus of generalization. Our own work in this period was on MCMC methods for latent variable models and financial econometrics, on particle filters\index{particle filter} and particle learning\index{particle learning}, and on data augmentation\index{data augmentation}. Those tools return in Parts II and III, now aimed at deep learning.
+
+\subsection{Deep learning, 2010 to 2017}
+
+The third movement was the rediscovery that multilayer networks, trained by backpropagation on graphics processors with very large data sets, outperform hand engineered features in vision, speech and language. The theoretical foundation had been laid decades before: the universal approximation\index{universal approximation} theorems of \citet{cybenko1989} and \citet{hornik1989}, and, older still, the superposition theorem of \citet{kolmogorov1957}, which we revisit in Chapter~\ref{ch:kolmogorov}. In March 2016 AlphaGo\index{AlphaGo} \citep{silver2016} defeated Lee Sedol, and in 2017 AlphaZero\index{AlphaZero} learned chess, shogi and Go from the rules alone \citep{silver2018}. In the same year we wrote \emph{Deep Learning: A Bayesian Perspective} \citep{ps2017bayes}, arguing that deep learners are hierarchical models\index{hierarchical model} and that Bayesian ideas explain dropout\index{dropout}, regularization and uncertainty quantification. Chapter~\ref{ch:dlbayes} develops that argument.
+
+\subsection{Transformers and scale, 2017 to the present}
+
+The fourth movement began with the transformer\index{transformer} \citep{vaswani2017}. Self attention\index{attention} lets every token in a sequence look at every other token, and the resulting architecture scales smoothly with data and compute. Empirical scaling laws\index{scaling law} \citep{kaplan2020,hoffmann2022} showed that test loss falls as a power law of the number of parameters and the number of training tokens (above an irreducible floor in \citet{hoffmann2022}), as illustrated in Figure~\ref{fig:scaling}. Mixture of experts\index{mixture of experts} layers \citep{shazeer2017,fedus2022} decoupled the number of parameters from the compute per token. Prior fitted networks\index{prior fitted network} \citep{muller2022,hollmann2025} showed that a transformer trained on synthetic tasks performs approximate Bayesian inference in context. In Part IV we show that each of these architectures has a precise statistical interpretation.
+
+\fig{ch01_scaling}{Power law scaling curves of the form reported by \citet{kaplan2020}. On log scales the curves are straight lines: the logarithm of loss falls linearly in the logarithm of parameters or data. The exponents are small, so each halving of loss requires a very large multiplication of resources. For display, the token counts are multiplied by $0.01$.}{fig:scaling}
+
+\section{Learning is updating}
+
+The simplest learning problem is estimating the probability $\theta$ that a coin lands heads. With a uniform prior and $h$ heads in $n$ independent tosses, the posterior is
+\begin{equation}
+p(\theta \mid h, n) = \frac{\theta^{h}(1-\theta)^{n-h}}{B(h+1,n-h+1)}, \qquad 0<\theta<1,
+\end{equation}
+a Beta$(h+1, n-h+1)$ distribution, where $B$ is the beta function. Figure~\ref{fig:beta} shows how the posterior sharpens as data accumulate around the true value $0.62$. The posterior mean is $(h+1)/(n+2)$, Laplace's rule of succession, and the posterior standard deviation shrinks like $n^{-1/2}$.
+
+\fig{ch01_beta_learning}{Sequential Bayesian learning of a coin's bias. Each curve is the posterior after $n$ tosses; the dotted line is the true value.}{fig:beta}
+
+Three lessons from this toy example recur throughout the book. First, the posterior is a \emph{distribution}, not a point; it carries uncertainty that a point estimate discards. Second, learning is \emph{sequential}: yesterday's posterior is today's prior, and the order of the data does not matter for exchangeable observations. Third, the prior matters most when data are scarce, which is precisely the regime of rare events, new products and novel positions on a chessboard.
+
+\section{Generalization and the bias variance tradeoff}
+
+A learner is judged on data it has not seen. Write $y = f(x) + \epsilon$ with $\E[\epsilon]=0$ and $\operatorname{Var}(\epsilon)=\sigma^2$, and let $\hat f$ be an estimate built from a training set independent of $\epsilon$. The expected squared prediction error at a point $x$ decomposes as
+\begin{equation}\label{eq:biasvar}
+\E\big[(y-\hat f(x))^2\big] = \sigma^2 + \big(\E[\hat f(x)] - f(x)\big)^2 + \operatorname{Var}\big(\hat f(x)\big).
+\end{equation}
+The first term is irreducible noise. The second is squared bias, which falls as the model becomes more flexible. The third is variance, which rises. Classical statistics teaches that the sum is U shaped in model complexity (Figure~\ref{fig:biasvar}). Modern deep learning appears to violate this teaching: very large networks that interpolate the training data still generalize. Chapter~\ref{ch:doubledescent} resolves the apparent paradox with a Bayesian analysis of double descent\index{double descent}.
+
+\fig{ch01_biasvar}{The classical bias variance tradeoff. Risk is minimized at an intermediate complexity. Chapter~\ref{ch:doubledescent} shows what happens beyond the interpolation threshold.}{fig:biasvar}
+
+\section{The three pillars in more detail}
+
+\subsection{Algorithms}
+
+An algorithm is a finite procedure. In AI the important algorithms fall into four families. \emph{Optimization} algorithms minimize a loss: gradient descent and its stochastic, momentum\index{momentum} and adaptive variants; proximal methods for nonsmooth penalties; expectation maximization and its scale mixture\index{scale mixture} generalizations. \emph{Sampling} algorithms draw from distributions: Metropolis Hastings, Gibbs sampling, slice sampling\index{slice sampling}, Langevin\index{Langevin} dynamics, particle filters\index{particle filter}. \emph{Search} algorithms explore discrete spaces: minimax, alpha beta pruning, Monte Carlo tree search\index{Monte Carlo tree search}. \emph{Counting} and integration algorithms estimate normalizing constants and expected utilities: importance sampling, vertical likelihood\index{vertical likelihood}, nested sampling\index{nested sampling}. A recurring theme is that these families are not separate. A sampler at low temperature\index{temperature} is an optimizer (Chapter~\ref{ch:optsim}); a scale mixture EM algorithm\index{EM algorithm} is a sequence of weighted least squares problems (Chapter~\ref{ch:fastcompute}); Monte Carlo tree search is a sequence of bandit problems (Chapter~\ref{ch:go}).
+
+\subsection{Learning}
+
+Learning is the map from data to a predictive rule. The Bayesian answer is to specify a joint distribution $p(y, \theta)$ over observables and unknowns, condition on what is observed, and act to maximize posterior expected utility\index{expected utility}. Standard regularizers used in machine learning have a prior interpretation (Chapter~\ref{ch:regularization}); standard loss functions have a likelihood or pseudo likelihood interpretation (Chapter~\ref{ch:augmentation}); ensemble and dropout\index{dropout} schemes have an approximate posterior interpretation (Chapter~\ref{ch:dlbayes}). This dictionary is more than a curiosity. It tells us which hyperparameters can be learned, how to quantify uncertainty, and how to combine models.
+
+\subsection{Architectures}
+
+An architecture is the parametric family in which the learner searches. The choice matters because the same data and the same algorithm produce very different answers in different families. The main architectures in this book are:
+\begin{itemize}[itemsep=1pt]
+\item deep feedforward networks with ReLU activations, which are piecewise linear functions that can have exponentially many pieces;
+\item Kolmogorov GAM networks, which apply a fixed universal embedding and then an additive model (Chapter~\ref{ch:kgam});
+\item transformers, whose attention layers are learned kernel smoothers (Chapter~\ref{ch:transformers});
+\item prior fitted networks, transformers trained to output posterior predictive distributions (Chapter~\ref{ch:tabpfn});
+\item mixture of experts layers, which route each input to a small subset of specialized subnetworks (Chapter~\ref{ch:moe});
+\item policy and value networks combined with tree search, the AlphaZero architecture (Chapter~\ref{ch:alphazero}).
+\end{itemize}
+
+\section{AI as decision making}
+
+Our definition of an AI system ended with expected utility\index{expected utility}. Suppose the system chooses an action $a$ from a set $\mathcal{A}$, the world is in an unknown state $\theta$, and the utility of action $a$ in state $\theta$ is $U(a,\theta)$. After observing data $y$, the Bayes action\index{Bayes action} is
+\begin{equation}\label{eq:bayesaction}
+a^\star(y) = \argmax_{a\in\mathcal{A}} \int U(a,\theta)\, p(\theta\mid y)\, d\theta.
+\end{equation}
+Equivalently the objective is $\E[U(a,\theta)\mid y]$, an integral when $\theta$ is continuous and a sum when it is discrete. This single equation contains classification (actions are labels, utility is accuracy), regression (actions are numbers, utility is negative squared error), portfolio choice (actions are weights, utility is a concave function of wealth), and game playing (actions are moves, utility is one for a win and zero otherwise, so expected utility is the probability of winning). AlphaZero\index{AlphaZero}'s search maximizes an estimate of expected game outcome; greedy decoding in a language model\index{language model} maximizes an estimate of the probability of the next token. Chapters~\ref{ch:optsim} and \ref{ch:gbcmeu} develop computational methods for equation~\eqref{eq:bayesaction} when the integral has no closed form.
+
+\section{What is new, and what is not}
+
+It is fashionable to describe modern AI as a break with the past. Much of it is not. Kernel smoothing dates from \citet{nadaraya1964} and \citet{watson1964}; mixtures of experts from \citet{jacobs1991}; the superposition theorem from \citet{kolmogorov1957}; the Bellman equation\index{Bellman equation} from \citet{bellman1957}; simulated annealing\index{simulated annealing} from \citet{kirkpatrick1983}; the EM algorithm\index{EM algorithm} from \citet{dempster1977}. What is new is scale: data sets of trillions of tokens, models with hundreds of billions of parameters, and hardware that performs more than $10^{18}$ floating point operations per second. Scale changes the regime in which old ideas operate. Kernel smoothing in a space of a few dimensions suffers from the curse of dimensionality\index{curse of dimensionality}; kernel smoothing in a learned embedding of dimension several thousand, with a learned metric, is an attention layer of a transformer\index{transformer}.
+
+Our view, developed over the chapters that follow, is that the old ideas are not merely precursors. They are the right language for understanding why modern systems work, where they fail, and how to improve them.
+
+\section{How to read this book}
+
+The chapters are designed to be read in order, but each part can be read on its own. A reader interested mainly in architectures can begin with Part IV after reading Chapters~\ref{ch:bayes} and \ref{ch:dlbayes}. A reader interested in games can go directly to Part V. The mathematical prerequisites are calculus, linear algebra and a first course in probability. Proofs are given when they are short and illuminating, and sketched or referenced otherwise.
+
+Every figure was produced by code in the appendix, run for this book. When a figure reports a comparison between methods, the numbers are what the code produced, not stylized pictures. We have tried to choose examples that are small enough to run on a laptop in seconds, yet rich enough to show the essential behavior of the method.
+
+\subsection*{Toward AGI}
+
+The three pillars are the same for a narrow system and a general one. What changes with generality is the demand placed on each: the architecture must hold a model of many environments at once, the learning principle must decide among them from limited experience, and the algorithms must plan and check over long horizons. Chapter~\ref{ch:agi} makes this precise and shows that the ideal general agent is Bayes rule combined with a Bellman recursion.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item An AI system maps inputs to actions, learns the map from data, and is judged by the expected utility of its actions.
+\item Algorithms, learning principles and architectures constrain one another and must be designed together.
+\item Learning is updating: a posterior today is the prior tomorrow.
+\item Old statistical ideas, run at modern scale, explain much of modern AI.
+\end{itemize}
+
+\section*{Notes and further reading}
+Turing's paper \citep{turing1950} remains the best short introduction to the questions of the field, and Shannon's chess paper \citep{shannon1950} is the best introduction to search. For the history of AI from the Bayesian side, \emph{AIQ} by Nick Polson and James Scott tells the stories behind many of the ideas in this book for a general reader. Scaling laws are surveyed in \citet{kaplan2020} and refined in \citet{hoffmann2022}. The decision theoretic view of AI goes back to Savage and von Neumann and Morgenstern; it is developed for statisticians in our textbook \citep{psbook2026}.
+
+\begin{exercises}
+\item Show that the posterior mean $(h+1)/(n+2)$ of the coin example is a weighted average of the prior mean $1/2$ and the sample proportion $h/n$ (for $n>0$), and find the weights.
+\item Derive the decomposition \eqref{eq:biasvar}. Where does the independence of the test noise and the training set enter?
+\item Show that if utility is $U(a,\theta) = -(a-\theta)^2$ the Bayes action \eqref{eq:bayesaction} is the posterior mean, and if $U(a,\theta)=-|a-\theta|$ it is the posterior median. What utility gives the posterior mode?
+\item Turing quoted estimates of the storage capacity of the human brain between $10^{10}$ and $10^{15}$ binary digits and inclined to the lower values. Compare these numbers with the number of parameters of a modern language model and discuss what the comparison does and does not tell us.
+\item Using the scaling law $L(N) = (N_c/N)^{0.076}$, by what factor must $N$ be multiplied to reduce the loss by ten percent?
+\item Give an example of an AI system in which the architecture is fixed but the learning principle changes the behavior dramatically.
+\end{exercises}

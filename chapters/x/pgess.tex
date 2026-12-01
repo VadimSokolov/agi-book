@@ -1,0 +1,6 @@
+\subsection{How much does it buy?}
+
+Figure~\ref{fig:pgess} compares the Pólya Gamma sampler with a random walk Metropolis sampler with a fixed proposal scale on a logistic regression with 300 observations and eight coefficients, two of the predictors being strongly correlated. Both chains were run for 4000 iterations, with the first 500 discarded. The Metropolis sampler, at an acceptance rate of 0.41, has a median effective sample size of 33 across the coefficients. The Gibbs sampler has a median of 806, more than twenty times as many effectively independent draws from the same number of iterations, and it needed no tuning of a proposal scale. Each Gibbs iteration is more expensive, since it solves an $8\times8$ system and draws 300 latent variables, but it needs no tuning.
+
+\fig{ch07_ess}{Effective sample sizes for each coefficient of a logistic regression from 3500 retained draws of the Pólya Gamma Gibbs sampler and of random walk Metropolis.}{fig:pgess}
+

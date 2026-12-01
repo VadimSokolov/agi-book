@@ -1,0 +1,101 @@
+\chapter{Transformers as Kernel Smoothers}\label{ch:transformers}
+
+\section{Attention}
+
+A transformer\index{transformer} layer takes a sequence of $T$ token representations $h_1,\dots,h_T\in\R^{d}$ and returns a new sequence of the same length. Its central operation is attention\index{attention}. Each token forms a query $q_t=W_Qh_t$, a key $k_t=W_Kh_t$ and a value $v_t=W_Vh_t$, and the output for token $t$ is
+\begin{equation}\label{eq:attention}
+o_t = \sum_{s=1}^T \alpha_{ts}\,v_s, \qquad \alpha_{ts} = \frac{\exp(q_t^\top k_s/\sqrt{d_k})}{\sum_{r}\exp(q_t^\top k_r/\sqrt{d_k})}.
+\end{equation}
+Here $d_k$ is the common dimension of queries and keys. In matrix form, with the vectors stacked as rows and the softmax taken across each row, $O=\softmax(QK^\top/\sqrt{d_k})V$. In a causal language model\index{language model}, both sums run only over $s,r\le t$, so each token attends only to itself and the past. Figure~\ref{fig:attn} shows a causal attention\index{attention} matrix computed from random projections of random embeddings with sinusoidal positions: each row is a probability distribution over earlier positions.
+
+\figw{ch18_attention}{A causal attention matrix. Row $i$ gives the weights with which token $i$ averages the values of tokens $j\le i$.}{fig:attn}{0.8}
+
+The full layer adds the attention\index{attention} output to its input (a residual connection), normalizes, applies a two layer feedforward network to each token separately, adds and normalizes again. Several attention heads with different projections run in parallel and their outputs are concatenated and linearly projected back to dimension $d$. Positions enter through positional encodings\index{positional encoding}, such as the sinusoids of \citet{vaswani2017} shown in Figure~\ref{fig:posenc}, or through rotations of queries and keys.
+
+\fig{ch18_posenc}{Sinusoidal positional encodings. Each pair of dimensions holds a sine and a cosine at a shared frequency, with frequencies differing across pairs, so a fixed shift in position acts as a fixed rotation of each pair.}{fig:posenc}
+
+\section{Nadaraya Watson regression}
+
+Given data $(x_s,y_s)$, the Nadaraya Watson\index{Nadaraya Watson} estimator \citep{nadaraya1964,watson1964} predicts at a new point $x$ by a weighted average of the responses,
+\begin{equation}\label{eq:nw}
+\hat f(x) = \sum_{s} \frac{k_h(x-x_s)}{\sum_r k_h(x-x_r)}\,y_s,
+\end{equation}
+with a kernel $k_h$ of bandwidth\index{bandwidth} $h$. Figure~\ref{fig:nw} shows the estimator with a Gaussian kernel at three bandwidths: too small interpolates the noise, too large oversmooths, and an intermediate value recovers the curve.
+
+\fig{ch18_nw}{Nadaraya Watson regression with a Gaussian kernel at three bandwidths.}{fig:nw}
+
+\section{The identity}
+
+Compare \eqref{eq:attention} and \eqref{eq:nw}. Both are weighted averages of values with nonnegative weights that sum to one. The attention\index{attention} weights are an exponential kernel in the inner product between query and key, normalized across keys. For a Gaussian kernel,
+\begin{equation}
+\exp\!\Big(-\frac{\|q-k\|^2}{2h^2}\Big) = \exp\!\Big(-\frac{\|q\|^2}{2h^2}\Big)\exp\!\Big(\frac{q^\top k}{h^2} - \frac{\|k\|^2}{2h^2}\Big),
+\end{equation}
+and the first factor cancels in the normalization because it does not depend on the key. Hence
+\begin{proposition}\label{prop:attnnw}
+Softmax attention\index{attention} with scores $q^\top k/h^2-\|k\|^2/(2h^2)$ is exactly Nadaraya Watson\index{Nadaraya Watson} regression with a Gaussian kernel of bandwidth\index{bandwidth} $h$ in the query key space, with the values as responses. When keys have equal norms, standard dot product attention with temperature\index{temperature} $\sqrt{d_k}$ is Gaussian kernel smoothing with $h^2=\sqrt{d_k}$.
+\end{proposition}
+
+Figure~\ref{fig:equiv} verifies the identity numerically: a softmax attention\index{attention} layer with keys equal to the data inputs, values equal to the responses, and queries equal to the prediction points produces exactly the Nadaraya Watson\index{Nadaraya Watson} fit, once the squared key norm term $\|k\|^2/(2h^2)$ is subtracted from each score as in Proposition~\ref{prop:attnnw}. The attention matrix is a band along the diagonal, the kernel weights of nearby points.
+
+\fig{ch18_equiv}{Left: softmax attention and Nadaraya Watson regression give identical fits. Right: the attention matrix, which is the kernel weight matrix.}{fig:equiv}
+
+This observation was made in various forms by \citet{tsai2019} and others; in our work on prior fitted networks\index{prior fitted network} \citep{ps2026tabpfn} we use it as the organizing principle for understanding what transformers\index{transformer} compute. The learned parts of attention\index{attention} are the projections $W_Q$ and $W_K$, which define a learned similarity between tokens, and $W_V$, which defines what is averaged. A transformer is therefore a \emph{kernel smoother with a learned kernel and learned features}, stacked many times with nonlinear feedforward maps between the layers.
+
+\section{The temperature is a bandwidth}
+
+The scaling $1/\sqrt{d_k}$ in \eqref{eq:attention} is an inverse temperature, and by Proposition~\ref{prop:attnnw} the temperature $\sqrt{d_k}$ plays the role of the squared bandwidth\index{bandwidth} $h^2$. Bandwidth selection is the central problem of kernel smoothing, and the statistical theory says the optimal bandwidth balances bias and variance and shrinks with the sample size like $n^{-1/5}$ for a twice differentiable target in one dimension. Figure~\ref{fig:bandwidth} chooses the bandwidth by leave one out cross validation; the curve has a broad minimum near $h=0.024$, rises slowly toward small bandwidths, where the smoother approaches a nearest neighbor rule, and rises steeply toward large ones. In a transformer\index{transformer} the effective bandwidth is learned through the norms of the queries and keys. Attention\index{attention} heads that become very sharp act like nearest neighbor look ups; heads that stay diffuse act like global averages. Both kinds are observed in trained models.
+
+\fig{ch18_bandwidth}{Leave one out error of the kernel smoother as a function of bandwidth $h$; the temperature of attention plays the role of $h^2$.}{fig:bandwidth}
+
+\section{In context learning}
+
+A striking capability of large transformers\index{transformer} is in context learning\index{in context learning}: given a prompt containing input output examples and a new input, the model outputs a prediction for the new input without any change to its weights. \citet{garg2022} showed that transformers trained on random linear regression tasks learn to perform in context linear regression with error close to least squares, and \citet{vonoswald2023} showed that a linear attention\index{attention} layer can implement one step of gradient descent on the in context least squares loss.
+
+The kernel smoother\index{kernel smoother} view explains both findings. A softmax attention\index{attention} layer with fixed temperature\index{temperature} is Nadaraya Watson\index{Nadaraya Watson} in context. A linear attention layer, with the softmax removed and a scaling $\eta$, computes $\eta\sum_s (q^\top k_s) v_s$, which with keys $x_s$, values $y_s$ and query $x$ is $\eta\,x^\top\sum_s x_sy_s$, a gradient descent step of size $\eta$ from zero on the squared loss $\tfrac12\sum_s(y_s-\beta^\top x_s)^2$. Stacking layers refines the estimate, as iterating gradient descent would. Figure~\ref{fig:icl} compares three in context predictors on random linear regression tasks in five dimensions: the Bayes posterior mean (ridge with the true prior), one gradient step (linear attention with step size $\eta=1/(L+d+1)=1/(L+6)$ at context length $L$ and dimension $d=5$), and a fixed temperature softmax smoother. The Bayes predictor is best and its error falls like $1/L$ in the context length; one gradient step improves steadily with $L$ but stays well above the Bayes curve because it does not invert the covariance; the softmax smoother at unit temperature is the worst, because its weights, proportional to $\exp(x^\top x_s)$, concentrate on the few keys with the largest inner products with the query, so it effectively averages very few responses. A trained transformer\index{transformer} interpolates between these behaviors, and with enough layers approaches the Bayes predictor.
+
+\fig{ch18_icl}{In context linear regression in five dimensions: query error against context length for three predictors that a transformer can represent.}{fig:icl}
+
+\input{chapters/x/depth}
+
+\section{Statistical consequences}
+
+Reading attention\index{attention} as kernel smoothing has several consequences.
+
+\emph{Curse of dimensionality.} Kernel smoothing in the raw input space fails in high dimension. Transformers can mitigate the curse because the kernel acts in a learned query key space, typically 64 or 128 dimensions per head, in which the variation relevant to prediction may concentrate in a few directions, and because the feedforward layers build representations in which the relevant similarity is simple.
+
+\emph{Boundary bias.} Nadaraya Watson estimators are biased near the edges of the data. Local linear regression fixes this by fitting a weighted line instead of a weighted mean. Attention variants that include linear corrections, or multiple heads whose outputs are combined linearly, can be read as approximations to local polynomial regression.
+
+\emph{Uncertainty.} For independent responses with variance $\sigma^2$, treating the attention weights as fixed with respect to the response noise, the variance of a kernel smoother is $\sigma^2\sum_s\alpha_{ts}^2$, and $1/\sum_s\alpha_{ts}^2$ is the effective number of points averaged. Attention weights therefore carry information about predictive uncertainty: a token that attends sharply to one other token is averaging one observation.
+
+\emph{Cost.} Exact kernel smoothing over $T$ points costs $O(Td)$ per query and $O(T^2d)$ for all queries at embedding dimension $d$, which is the quadratic cost of attention. The classical remedies for kernel methods, such as random features, low rank approximations and fast multipole methods, are exactly the ideas behind efficient attention mechanisms like Performers \citep{choromanski2021} and linear attention.
+
+\section{Feedforward layers as memory}
+
+Between attention\index{attention} layers, each token passes through a two layer network $W_2\sigma(W_1h_t)$. With $\sigma$ a ReLU\index{ReLU}, this computes $\sum_j \sigma(w_{1j}^\top h_t)\,w_{2j}$, where $w_{1j}^\top$ is the $j$th row of $W_1$ and $w_{2j}$ the $j$th column of $W_2$: an unnormalized kernel smoother\index{kernel smoother} over a fixed set of learned ``keys'' $w_{1j}$ with ``values'' $w_{2j}$. The feedforward layer is attention over a learned memory rather than over the context \citep{geva2021}. This is the sense in which feedforward layers store factual associations, and it connects the feedforward block to the mixture of experts\index{mixture of experts} layers of Chapter~\ref{ch:moe}, which make the memory sparse and routed.
+
+\section{A Bayesian interpretation}
+
+If attention\index{attention} is kernel regression, what is the corresponding Bayesian model? Nadaraya Watson\index{Nadaraya Watson} is the posterior mean of a local constant model in which the response near $x$ has an unknown mean with a flat prior and each Gaussian observation is weighted by its kernel similarity, a form of power likelihood. A Gaussian process\index{Gaussian process} posterior mean, by contrast, solves a linear system with the kernel matrix and therefore accounts for correlations among the data points. Transformers\index{transformer} trained on data drawn from a prior over functions, the subject of Chapter~\ref{ch:tabpfn}, learn to approximate the full Bayesian posterior predictive\index{posterior predictive}, which for a Gaussian process prior requires the depth to implement the matrix inversion that a single attention layer lacks.
+
+\subsection*{Toward AGI}
+
+The transformer is the architecture on which present attempts at AGI are built. Seeing attention as a kernel smoother explains what it computes in context, why depth helps, and where it may extrapolate badly, which is the first of the four gaps of Chapter~\ref{ch:agi}.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Softmax attention is Nadaraya Watson regression with a learned kernel.
+\item The attention temperature is a bandwidth.
+\item Linear attention implements gradient descent in context; depth approaches Bayes.
+\item Feedforward layers are kernel smoothers over learned memories.
+\end{itemize}
+
+\section*{Notes and further reading}
+The transformer is \citet{vaswani2017}; kernel views are in \citet{tsai2019}; in context learning studies are \citet{garg2022} and \citet{vonoswald2023}. Our work on transformers as kernel smoothers is \citet{ps2026tabpfn}.
+
+\begin{exercises}
+\item Prove Proposition~\ref{prop:attnnw} and extend it to a Gaussian kernel with a positive definite covariance matrix $\Sigma$. What are the corresponding whitening projections $W_Q$ and $W_K$, and what is the key norm correction under your choice of score scaling?
+\item Show that the variance of the Nadaraya Watson estimator at $x$ is $\sigma^2\sum_s w_s(x)^2$ when the responses are independent with variance $\sigma^2$, and interpret $1/\sum_sw_s^2$ as an effective sample size.
+\item Show that linear attention with keys $x_s$, values $y_s$ and a learned scaling computes one gradient descent step on $\tfrac12\sum_s(y_s-\beta^\top x_s)^2$ from $\beta=0$.
+\item Implement a two layer linear attention model and train it on random linear regression tasks. Compare its in context error with ridge regression.
+\item Use random Fourier features to approximate softmax attention in linear time (hint: factor out the query and key norm terms of the exponential, and apply the features to the Gaussian factor) and measure the error as a function of the number of features.
+\end{exercises}

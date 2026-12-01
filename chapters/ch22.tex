@@ -1,0 +1,57 @@
+\chapter{Spatiotemporal Deep Learning}\label{ch:spatiotemporal}
+
+\section{Traffic as a learning problem}
+
+Road traffic is a spatiotemporal system with sharp nonlinear transitions. A highway flows freely until density passes a critical level, then breaks down into congestion that propagates backward against the direction of travel. Predicting speeds 15 to 60 minutes ahead from a network of loop detectors is a problem where deep learning showed early, clear gains over traditional time series models. In \citet{ps2017traffic} we built a deep learning architecture for short term traffic flow prediction on Chicago's Interstate 55, combining a sparse linear model that selects informative sensors and time lags with a stack of nonlinear layers that captures the regime transitions. In \citet{dixon2019} we extended the approach to other spatiotemporal problems, including high frequency trading, where order book dynamics have a similar structure of propagating shocks.
+
+\section{The physics: kinematic waves}
+
+The Lighthill Whitham Richards\index{Lighthill Whitham Richards} model \citep{lighthill1955,richards1956} treats traffic as a compressible fluid. Density $\rho(x,t)$ obeys the conservation law
+\begin{equation}
+\frac{\partial\rho}{\partial t} + \frac{\partial q(\rho)}{\partial x} = 0,
+\end{equation}
+where the flow $q(\rho)=\rho\,v(\rho)$ is given by a fundamental diagram\index{fundamental diagram}. With Greenshields' linear speed density relation $v(\rho)=v_{\max}(1-\rho/\rho_{\max})$, where $v_{\max}$ is the free flow speed and $\rho_{\max}$ the jam density, the flow is a parabola (Figure~\ref{fig:fd}), maximized at the critical density $\rho_{\max}/2$. Below critical density, information travels downstream; above it, upstream. Shocks form where a fast moving upstream platoon meets a slow downstream queue.
+
+\fig{ch22_fd}{The Greenshields fundamental diagram, flow against density, with simulated cells.}{fig:fd}
+
+We simulate the model with a Godunov cell transmission scheme on a road of 200 cells, with a temporary bottleneck that reduces capacity over five cells for one hundred time steps. Figure~\ref{fig:lwr} shows speed as a function of time and location. When the bottleneck appears, a queue forms upstream of it and its tail moves backward along the road as a shock wave; when the bottleneck is removed, a recovery wave travels backward faster than the queue tail and catches up with it. These backward moving waves are what make prediction difficult: the future speed at a sensor depends on what is happening downstream of it, not only upstream.
+
+\fig{ch22_lwr}{Speed over time and location in a simulated road with a temporary bottleneck. Red regions are congested; the congestion front moves upstream.}{fig:lwr}
+
+\section{Prediction from neighboring sensors}
+
+The physics suggests the predictors: speeds at the sensor and at its neighbors in both directions, at several lags. Figure~\ref{fig:trafficpred} fits a ridge regression\index{ridge regression} of the speed at one location on three lags of speed at thirty locations around and including it, trained on the first part of the simulation and evaluated on the rest. The shock reaches the target just before the split, so the test period holds the congested state and its slow recovery after the bottleneck is lifted, and the linear predictor tracks it using the speeds of the neighboring sensors. The deep learning model of \citet{ps2017traffic} adds nonlinear layers on top of such a sparse linear filter; the nonlinearity matters most at the onset and clearance of congestion, where the relation between upstream conditions and future speeds changes abruptly.
+
+\fig{ch22_pred}{Speed at one location and a ridge predictor built from lagged speeds at neighboring locations. The vertical line separates training and test periods.}{fig:trafficpred}
+
+\section{Architectures for space and time}
+
+The general architecture for spatiotemporal prediction combines three ingredients. A spatial component aggregates information from neighbors, as a convolution on a grid, a graph neural network on a road network, or attention\index{attention} over sensors. A temporal component carries memory, as a recurrent network, a temporal convolution or causal attention. And a regularization component selects the relevant neighbors and lags, as an $\ell_1$ penalty (the lasso), which selects sensor and lag coefficients by setting the others to zero, or a horseshoe\index{horseshoe} prior, which shrinks them, on the first layer. The sparse first layer in our traffic model was important: it selected a small set of informative sensors and lags from the candidate inputs and made the model interpretable, showing which sensors predicted which.
+
+Physics informed approaches go further and constrain the network to respect conservation laws, either by adding the residual of the partial differential equation to the loss or by building the conservation law into the architecture. In \citet{nps2025physics} we took the complementary statistical route: generative AI tests a physical law, the Stefan Boltzmann law relating stellar temperature and luminosity, against data rather than building it into the model.
+
+\section{Lessons}
+
+Spatiotemporal problems show clearly why architecture matters. A generic network on all inputs would have to learn from data that information travels in both directions at different speeds. An architecture that encodes locality, sparsity and causality learns the same thing from far less data. This is the same lesson that convolutional networks taught for images and that transformers\index{transformer} with positional structure teach for language: the best architectures are those that encode the symmetries and constraints of the problem and leave the rest to learning.
+
+\subsection*{Toward AGI}
+
+Physical environments have structure in space and time, with sharp changes of regime. Models that respect that structure are the world models of agents that act in traffic, weather and markets.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Traffic is a kinematic wave system with backward moving shocks.
+\item Prediction needs downstream as well as upstream sensors.
+\item Sparse first layers select relevant sensors and lags.
+\item Architectures should encode locality, causality and conservation.
+\end{itemize}
+
+\section*{Notes and further reading}
+The kinematic wave theory is \citet{lighthill1955} and \citet{richards1956}; our deep traffic model is \citet{ps2017traffic}, extended in \citet{dixon2019}.
+
+\begin{exercises}
+\item Derive the shock speed for the Greenshields model from the Rankine Hugoniot condition $s=(q(\rho_R)-q(\rho_L))/(\rho_R-\rho_L)$, where $\rho_L$ and $\rho_R$ are the densities upstream and downstream of the shock, and compare it with Figure~\ref{fig:lwr} after multiplying $s$ by $\Delta t/\Delta x$, the ratio of the time step to the cell length, to convert it to grid units.
+\item Replace the ridge penalty of the linear predictor of Figure~\ref{fig:trafficpred} by a lasso penalty, choosing its strength by cross validation within the training period. Which sensors and lags are selected?
+\item Fit a small ReLU network on the selected inputs and compare its test errors with the linear predictor during the clearance of congestion.
+\item Describe a graph attention model for a road network and relate its attention weights to the kinematic wave speeds.
+\end{exercises}

@@ -1,0 +1,20 @@
+\subsection{Why the resample and propagate step is exact}
+
+\begin{proposition}\label{prop:plexact}
+For fixed parameters, the filtering distributions satisfy
+\[
+p(x_{t+1}\mid y_{1:t+1}) = \int p(x_{t+1}\mid x_t,y_{t+1})\,w_t(x_t)\,p(x_t\mid y_{1:t})\,dx_t ,
+\]
+where $w_t(x_t)=p(y_{t+1}\mid x_t)/p(y_{t+1}\mid y_{1:t})$. Consequently, drawing $x_t$ from the tilted distribution proportional to $p(y_{t+1}\mid x_t)\,p(x_t\mid y_{1:t})$ and then propagating it from $p(x_{t+1}\mid x_t,y_{t+1})$ produces a draw from $p(x_{t+1}\mid y_{1:t+1})$.
+\end{proposition}
+
+\begin{proof}
+By the Markov structure, $p(x_{t+1},x_t\mid y_{1:t+1})\propto p(y_{t+1}\mid x_{t+1})\,p(x_{t+1}\mid x_t)\,p(x_t\mid y_{1:t})$. Bayes' rule applied to the pair $(x_{t+1},y_{t+1})$ given $x_t$ gives $p(y_{t+1}\mid x_{t+1})p(x_{t+1}\mid x_t)=p(x_{t+1}\mid x_t,y_{t+1})\,p(y_{t+1}\mid x_t)$. Substituting and integrating over $x_t$ gives the display, and the normalizing constant is $p(y_{t+1}\mid y_{1:t})$.
+\end{proof}
+
+In practice the tilted draw is approximated by resampling particles from $p(x_t\mid y_{1:t})$ with weights proportional to $p(y_{t+1}\mid x_t)$; by the law of large numbers for self normalized weights, averages of bounded functions over the resampled cloud converge to their values under the tilted distribution as the number of particles grows. The bootstrap filter factors the same joint distribution in the other order, proposing blindly from $p(x_{t+1}\mid x_t)$ and correcting with $p(y_{t+1}\mid x_{t+1})$. Both are valid; the difference is variance. Resampling with the predictive likelihood uses the new observation before any randomness is added, so, because the predictive likelihood averages the observation likelihood over the next state, the weights are smoother functions of the particle, and after propagation the particles are equally weighted.
+
+Figure~\ref{fig:degeneracy} shows what is at stake for parameter learning in the autoregressive example. The bootstrap filter with $\phi$ carried as a static component of the state starts with 2000 distinct values of $\phi$. Resampling removes values and nothing creates new ones: after 300 observations only 3 distinct values remain, and the reported 90 percent interval, from 0.81 to 0.84, has collapsed onto these three values and excludes the true value. Both filters use the same 300 observations, the same normal starting prior for $\phi$ with standard deviation 0.5 and the same initial state. Particle learning redraws $\phi$ from its conditional posterior given the sufficient statistics at every step, so all 2000 values remain distinct and the interval narrows around 0.9 (from 0.83 to 0.92 after 300 observations), although distinct values alone do not rule out the slower loss of diversity in the sufficient statistics.
+
+\fig{ch12_degeneracy}{Parameter degeneracy. Left: number of distinct values of $\phi$ in the particle cloud. Right: 90 percent intervals for $\phi$ from the bootstrap filter (orange) and particle learning (blue); the dotted line is the true value.}{fig:degeneracy}
+

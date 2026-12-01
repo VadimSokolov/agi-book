@@ -1,0 +1,35 @@
+\section{Proofs of the main identities}
+
+The whole method rests on one Laplace transform.
+
+\begin{theorem}[Laplace transform]\label{thm:pglaplace}
+If $\omega\sim\text{PG}(b,0)$ then $\E[e^{-\omega t}]=\cosh^{-b}\big(\sqrt{t/2}\big)$ for $t\geq0$.
+\end{theorem}
+
+\begin{proof}
+A Gamma$(b,1)$ variable $g$ has $\E[e^{-sg}]=(1+s)^{-b}$. By independence of the $g_k$ in \eqref{eq:pgdef} with $c=0$,
+\[
+\E[e^{-\omega t}] = \prod_{k=1}^\infty\Big(1+\frac{t}{2\pi^2(k-1/2)^2}\Big)^{-b}.
+\]
+The Weierstrass factorization of the hyperbolic cosine is $\cosh z=\prod_{k\geq1}\big(1+z^2/(\pi^2(k-1/2)^2)\big)$. Taking $z^2=t/2$ identifies the product as $\cosh^{-b}(\sqrt{t/2})$.
+\end{proof}
+
+\begin{theorem}[The Pólya Gamma identity]\label{thm:pgid}
+For $b>0$, real $a$ and real $\psi$, identity \eqref{eq:pgid} holds with $\kappa=a-b/2$. Moreover the conditional density proportional to $e^{-\omega\psi^2/2}p(\omega\mid b,0)$ is the $\text{PG}(b,\psi)$ density, and $\E[\omega]=\frac{b}{2\psi}\tanh(\psi/2)$ under it, read as its limit $b/4$ at $\psi=0$.
+\end{theorem}
+
+\begin{proof}
+Factor $1+e^\psi=e^{\psi/2}(e^{-\psi/2}+e^{\psi/2})=2e^{\psi/2}\cosh(\psi/2)$, so that
+\[
+\frac{(e^\psi)^a}{(1+e^\psi)^b} = 2^{-b}\,e^{(a-b/2)\psi}\cosh^{-b}(\psi/2).
+\]
+By Theorem~\ref{thm:pglaplace} with $t=\psi^2/2$ the last factor equals $\E[e^{-\omega\psi^2/2}]$ for $\omega\sim\text{PG}(b,0)$, which is \eqref{eq:pgid}. For the conditional law, the Laplace transform of the exponentially tilted density is
+\begin{align*}
+\frac{\E[e^{-\omega(t+\psi^2/2)}]}{\E[e^{-\omega\psi^2/2}]} &= \frac{\cosh^{b}(\psi/2)}{\cosh^{b}\big(\sqrt{t/2+\psi^2/4}\big)}\\
+&= \prod_{k=1}^\infty\Big(1+\frac{t}{2\pi^2(k-\frac12)^2+\psi^2/2}\Big)^{-b},
+\end{align*}
+using the Weierstrass product in numerator and denominator. The right side is the transform of the sum of gammas in \eqref{eq:pgdef} with $c=\psi$. Finally, for $\psi\neq0$ the mean is minus the derivative at $t=0$ of the logarithm of this transform, $b\tanh(\psi/2)\cdot\frac{1}{4(\psi/2)}=\frac{b}{2\psi}\tanh(\psi/2)$, where the oddness of $\tanh$ replaces $|\psi|$ by $\psi$; the case $\psi=0$ is the limit $b/4$ as $\psi\to0$.
+\end{proof}
+
+The structure of the proof explains why the method generalizes. Any likelihood whose dependence on the linear predictor is a power of a hyperbolic cosine, times an exponential, is conditionally Gaussian after mixing over a Pólya Gamma variable. Binomial, negative binomial and multinomial models all have this form.
+

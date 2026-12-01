@@ -1,0 +1,92 @@
+\chapter{Variational Inference}\label{ch:vi}
+
+\section{Inference as optimization}
+
+Markov chain Monte Carlo (MCMC) approximates a posterior by sampling. Variational inference\index{variational inference} approximates it by optimization: choose a tractable family $\mathcal{Q}$ of distributions and find the member closest to the posterior,
+\begin{equation}
+q^\star = \argmin_{q\in\mathcal{Q}}\;\mathrm{KL}\big(q(\theta)\,\|\,p(\theta\mid y)\big).
+\end{equation}
+The posterior's normalizing constant is unknown, but it does not matter for the optimization, because
+\begin{equation}\label{eq:elbo}
+\log p(y) = \underbrace{\E_q[\log p(y,\theta)] - \E_q[\log q(\theta)]}_{\text{ELBO}(q)} + \mathrm{KL}\big(q\,\|\,p(\cdot\mid y)\big).
+\end{equation}
+Since the KL divergence is nonnegative, the first term, the evidence lower bound\index{evidence lower bound} or ELBO\index{ELBO}, is a lower bound on the log marginal likelihood\index{marginal likelihood}, and maximizing it over $q$ is the same as minimizing the divergence. The only quantity the ELBO needs from the target model is the joint density $p(y,\theta)$, which we can evaluate; the bound also uses the entropy of $q$.
+
+Variational inference\index{variational inference} has made Bayesian methods practical at the scale of modern AI. Variational autoencoders\index{variational autoencoder} are trained by maximizing an ELBO\index{ELBO}; large Bayesian neural networks are approximated by variational families; topic models for millions of documents are fitted by stochastic variational inference. Its weaknesses are as important as its strengths, and both follow from the direction of the divergence.
+
+\section{Which divergence?}
+
+The KL divergence is not symmetric. Minimizing $\mathrm{KL}(q\,\|\,p)=\int q\log(q/p)$ heavily penalizes placing $q$ mass where $p$ is small, but tolerates $q$ missing regions where $p$ is large. It is \emph{mode seeking}. Minimizing $\mathrm{KL}(p\,\|\,q)$ penalizes $q$ for missing $p$ mass and is \emph{mass covering}. Figure~\ref{fig:viKL} fits a single Gaussian to a well separated bimodal target both ways. The reverse divergence used in variational inference\index{variational inference} locks onto one mode and reports far too little uncertainty; the forward divergence, which is what expectation propagation (locally) and maximum likelihood estimation of $q$ from posterior draws aim at, spreads over both modes and puts its mass in the gap.
+
+\fig{chvi_kl}{Best Gaussian approximations to a bimodal target under the two directions of the Kullback Leibler divergence. Both Gaussian fits come from a parameter grid and numerical integration over $[-6,6]$.}{fig:viKL}
+
+The practical consequence is that standard variational inference\index{variational inference} tends to underestimate posterior variance, sometimes badly. For prediction this may matter little; for decisions that depend on tails, it can matter a great deal.
+
+\section{Mean field and coordinate ascent}
+
+The mean field\index{mean field} family factorizes, $q(\theta)=\prod_jq_j(\theta_j)$. The optimal factor, holding the others fixed, satisfies
+\begin{equation}
+\log q_j^\star(\theta_j) = \E_{-j}[\log p(y,\theta)] + \text{constant},
+\end{equation}
+where the expectation is over all factors except the $j$th. In conditionally conjugate models, where each full conditional is in an exponential family, the optimal factors are in the same family and coordinate ascent variational inference\index{variational inference} cycles through closed form updates. The algorithm has the same structure as a Gibbs sampler\index{Gibbs sampler}, with expectations in place of draws.
+
+\section{Logistic regression with the Jaakkola Jordan bound}
+
+The logistic likelihood is not conjugate to a Gaussian prior, but Pólya Gamma\index{Pólya Gamma} augmentation (Chapter~\ref{ch:augmentation}) makes it so, and the resulting mean field\index{mean field} algorithm is the classical bound of Jaakkola and Jordan. For each observation introduce a variational parameter $\xi_i$ and define $\lambda(\xi)=\tanh(\xi/2)/(4\xi)$, with $\lambda(0)=1/8$, which is half the Pólya Gamma mean. With binary responses $y_i\in\{0,1\}$, prior $\beta\sim\N(0,S_0)$ and variational factor $q(\beta)=\N(m_n,S_n)$, the updates are
+\begin{align}
+S_n^{-1} &= S_0^{-1} + 2\sum_i\lambda(\xi_i)x_ix_i^\top, \qquad m_n = S_n\sum_i(y_i-\tfrac12)x_i,\\
+\xi_i^2 &= x_i^\top\big(S_n+m_nm_n^\top\big)x_i.
+\end{align}
+Each step is a weighted ridge regression\index{ridge regression}, as in scale mixture EM (Chapter~\ref{ch:fastcompute}), except that the weights are computed from the second moment of $\beta$ rather than its point value. Figure~\ref{fig:elbo} shows the ELBO\index{ELBO} rising monotonically to convergence in a handful of iterations for a logistic regression\index{logistic regression} with 200 observations, and Figure~\ref{fig:vicompare} compares the resulting Gaussian approximation with MCMC draws. The center and orientation are right; the spread is close here because the posterior is nearly Gaussian, which is the favorable case for variational methods.
+
+\figw{chvi_elbo}{Evidence lower bound across iterations of coordinate ascent variational inference for logistic regression.}{fig:elbo}{0.9}
+
+\figw{chvi_compare}{Variational Gaussian posterior (ellipses at Mahalanobis radii one and two) against random walk Metropolis draws.}{fig:vicompare}{0.85}
+
+\section{Stochastic and black box variational inference}
+
+When expectations under $q$ have no closed form, the ELBO\index{ELBO} gradient can be estimated by Monte Carlo. Two estimators dominate.
+\begin{itemize}[itemsep=2pt]
+\item The \emph{score function} estimator,
+\[
+\nabla_\phi\text{ELBO} = \E_q[\nabla_\phi\log q_\phi(\theta)\,(\log p(y,\theta)-\log q_\phi(\theta))],
+\]
+works even for discrete variables or nondifferentiable likelihoods, but has high variance.
+\item The \emph{reparameterization} estimator writes $\theta=g_\phi(\epsilon)$ with $\epsilon$ from a fixed distribution, for example $\theta=\mu+\sigma\odot\epsilon$, and differentiates through $g$. It typically has much lower variance and is the engine of variational autoencoders.
+\end{itemize}
+Combined with minibatches of data, these estimators give stochastic variational inference\index{variational inference}, which scales to very large data sets, since each step uses only a minibatch whose likelihood term is rescaled by the ratio of data set size to minibatch size, and runs on the same hardware and software as neural network training. In that sense variational inference is the bridge that brought Bayesian modeling into deep learning frameworks.
+
+\section{Variational autoencoders}
+
+A variational autoencoder\index{variational autoencoder} \citep{kingma2014vae} is a latent variable model $p_\theta(x\mid z)p(z)$ with a neural decoder, fitted by maximizing an ELBO\index{ELBO} in which the variational posterior $q_\phi(z\mid x)$ is itself a neural network, the encoder. The ELBO for one data point is
+\begin{equation}
+\E_{q_\phi(z\mid x)}[\log p_\theta(x\mid z)] - \mathrm{KL}\big(q_\phi(z\mid x)\,\|\,p(z)\big),
+\end{equation}
+a reconstruction term and a regularizer. The encoder amortizes inference: one forward pass gives the approximate posterior for any $x$. This is the same amortization principle as generative Bayesian computation\index{generative Bayesian computation} (Chapter~\ref{ch:gbc}) and prior fitted networks\index{prior fitted network} (Chapter~\ref{ch:tabpfn}), achieved by a different route. GBC learns the posterior by regression on simulations from the joint model; the VAE learns it by maximizing a bound on the evidence of the observed data.
+
+\section{When to use variational inference}
+
+Variational inference\index{variational inference} is fast, scalable and deterministic, and it gives a lower bound on the evidence that is useful for model comparison. It is the method of choice for very large models and data sets, and for amortized\index{amortized} inference inside larger systems. It is a poor choice when posterior uncertainty is the main object of interest, when the posterior is multimodal, or when tail probabilities drive decisions. In those cases MCMC, importance sampling corrections to a variational proposal, or generative approaches that learn the full posterior distribution are more reliable. The weighted Bayesian bootstrap\index{weighted Bayesian bootstrap} (Chapter~\ref{ch:wbb}) is another alternative: each draw solves a perturbed optimization over the full parameter space, so it avoids the variance underestimation of a factorized approximation, although it remains centered on a posterior mode and undercovers in small samples.
+
+\subsection*{Toward AGI}
+
+When the exact posterior is unavailable a general agent must settle for an approximation and know what was lost. The variational bound is the accounting identity for that loss, and the same Gibbs principle reappears in Chapter~\ref{ch:rl} as the entropy regularized Bellman equation.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Variational inference approximates a posterior by optimizing the evidence lower bound.
+\item The reverse KL divergence is mode seeking and tends to underestimate uncertainty.
+\item Pólya Gamma augmentation gives the Jaakkola Jordan updates for logistic models.
+\item Reparameterization gradients and amortized encoders bring variational methods to deep learning.
+\end{itemize}
+
+\section*{Notes and further reading}
+Variational autoencoders are introduced in \citet{kingma2014vae}. The Jaakkola Jordan bound \citep{jaakkola2000} is the variational counterpart of the Pólya Gamma augmentation of \citet{psw2013pg}, and \citet{durante2019} made the connection formal. For decisions sensitive to tails, compare variational answers with MCMC or the weighted bootstrap of \citet{npx2021}.
+
+\begin{exercises}
+\item Derive the decomposition \eqref{eq:elbo}.
+\item Show that for a Gaussian target with covariance $\Sigma$, the mean field Gaussian approximation minimizing $\mathrm{KL}(q\,\|\,p)$ has variances $1/(\Sigma^{-1})_{jj}$, which are no larger than the marginal variances $\Sigma_{jj}$, with equality exactly when $\theta_j$ is uncorrelated with the other coordinates.
+\item Derive the Jaakkola Jordan bound $\log\sigma(z)\ge\log\sigma(\xi)+(z-\xi)/2-\lambda(\xi)(z^2-\xi^2)$ and show it is tight at $z=\pm\xi$.
+\item Implement reparameterization gradient variational inference for the logistic regression of Figure~\ref{fig:vicompare} and compare its answer with the coordinate ascent solution.
+\item For the bimodal target of Figure~\ref{fig:viKL}, move the component means to $\pm d/2$ with the standard deviations unchanged, and find the separation $d$ below which the reverse KL optimum switches from one mode to a central compromise.
+\end{exercises}

@@ -1,0 +1,52 @@
+\chapter{Evidence, E Values and Sequential Testing}\label{ch:evalues}
+
+\section{Evidence that can be monitored}
+
+AI systems are evaluated continually: an A/B test of a recommender runs until someone looks at the dashboard, a new model is compared with the old one as data arrive, a clinical trial of an AI diagnostic is monitored by a safety board. Classical $p$ values assume the sample size was fixed in advance. If we look repeatedly and stop when the result is significant, the error rate inflates. Bayes factors\index{Bayes factor} and e values do not suffer from this problem in the same way, because they measure evidence on a scale that is robust to optional stopping. This chapter compares the three measures and connects e values to betting, to the Kelly criterion\index{Kelly criterion} and to Bayes.
+
+\section{Testing by betting}
+
+An e variable \citep{vovk2021} for a null hypothesis $H_0$ is a nonnegative random variable $E$ with $\E_{H_0}[E]\le1$, where for a composite null the bound must hold under each distribution in the null. By Markov's inequality, $\Prob_{H_0}(E\ge1/\alpha)\le\alpha$, so rejecting when $E\ge20$ is a level 0.05 test. An e process is a sequence $E_t$ that is an e variable at every stopping time; the canonical example is a test martingale, the wealth of a gambler who bets against the null at fair odds \citep{shafer2021}. If the null is true, the gambler cannot expect to make money, and by Ville's inequality \citep{ville1939} the probability that the wealth ever exceeds $1/\alpha$ is at most $\alpha$. If the null is false, a good betting strategy grows wealth exponentially.
+
+Figure~\ref{fig:evwealth} tests whether a coin is fair by betting a fraction 0.2 of wealth on heads each round. When the coin has heads probability 0.55, the expected wealth grows by 2 percent per toss, but 0.2 is twice the Kelly fraction $2p-1=0.1$, so the expected log wealth is essentially flat ($0.55\log1.2+0.45\log0.8\approx-0.0001$ per toss). The paths spread out rather than drift, and many still cross the rejection threshold of 20 within 800 tosses. When the coin is fair, the paths drift downward and almost none cross. The growth rate of wealth under the alternative is the Kelly growth rate of Chapter~\ref{ch:bayes}, so the strategy that maximizes the expected growth of log wealth, the usual sense of power for e processes, is the Kelly strategy against the true alternative.
+
+\fig{chev_wealth}{Test martingales for a fair coin: wealth from betting 20 percent on heads each toss, under the alternative and under the null.}{fig:evwealth}
+
+\section{Bayes factors are e values}
+
+For a simple null, the Bayes factor\index{Bayes factor} $p(y\mid H_1)/p(y\mid H_0)$ with any proper prior under the alternative is a test martingale under the null: it is the likelihood ratio of the prior predictive distribution to the null, so its conditional expectation under $H_0$ given the first $n$ observations equals its value at $n$, and its expectation is one at every sample size. Bayes factors are therefore e processes, and a Bayesian who reports them can monitor continuously without inflating the frequentist error rate. The prior on the alternative plays the role of a betting strategy that mixes over possible effect sizes. Figure~\ref{fig:evcompare} tracks one data stream from a coin with heads probability 0.55: the Bayes factor with a uniform prior, the fixed bet e process, and the reciprocal of the two sided normal approximation $p$ value computed at each sample size. The reciprocal $p$ value rises much faster, but it is not an e value and cannot be compared with the threshold 20 at arbitrary times.
+
+\fig{chev_compare}{Three measures of evidence along a single data stream: a Bayes factor, a betting e process, and the reciprocal of a $p$ value.}{fig:evcompare}
+
+\section{Optional stopping}
+
+Figure~\ref{fig:typeI} simulates 2000 sequences of 400 fair coin tosses and tests at $L$ equally spaced interim looks, rejecting at the first look where the test rejects. Repeated two sided $z$ tests at level 0.05 have a type I error of about 5 percent with one look, 14 percent with five looks, 25 percent with twenty, 43 percent with one hundred, and 46 percent with four hundred. The e process, a mixture of betting on heads and on tails with rejection at wealth 20, has type I error below 5 percent no matter how many looks are taken: 0.5 percent, 1.7 percent, 2.5 percent, 4.1 percent and 4.5 percent in our simulation. Continuous monitoring is free for e values and very expensive for $p$ values.
+
+\fig{chev_typeI}{Type I error of repeated $z$ tests and of an e process as a function of the number of interim looks, from 2000 simulated null sequences.}{fig:typeI}
+
+\section{Calibration and decisions}
+
+E values guarantee error control but say nothing directly about the size of an effect or the right decision. In our work on e values and Bayes risk \citep{psz2026evalues,pz2026markov}, the point of departure is that a decision maker needs posterior probabilities and expected losses, not only a guarantee that false alarms are rare. A Bayes factor\index{Bayes factor} provides both: it is an e value, so it controls error under optional stopping, and combined with prior odds it gives the posterior probability that feeds a decision. For AI evaluation the practical recommendation is to monitor with Bayes factors or mixture e processes, to report effect sizes with confidence sequences, which are valid at all times, or credible intervals, which are unaffected by the stopping rule in the Bayesian sense, and to make deployment decisions by expected utility\index{expected utility}.
+
+\subsection*{Toward AGI}
+
+A general agent gathers evidence continuously and must decide when it has enough. E processes, such as running Bayes factors and likelihood ratios, are evidence that remains valid under optional stopping, and the running likelihood ratio of the checks in Proposition~\ref{prop:verodds}, with factor $\alpha/\zeta$ for a pass and $(1-\alpha)/(1-\zeta)$ for a failure, is one of them.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item An e value has expectation at most one under the null; large values are evidence against it.
+\item Test martingales are the wealth of a gambler betting against the null.
+\item Bayes factors are e processes and are safe under optional stopping.
+\item Repeated p value tests inflate type I error; e values do not.
+\end{itemize}
+
+\section*{Notes and further reading}
+Lindley's paradox\index{Lindley's paradox} \citep{lindley1957} and the Kelly criterion\index{Kelly criterion} \citep{kelly1956} frame the relation between Bayes factors\index{Bayes factor}, betting and evidence.
+
+\begin{exercises}
+\item Prove that the Bayes factor for a simple null against a composite alternative with a proper prior has expectation one under the null at every fixed sample size, and that it is a martingale.
+\item Use Ville's inequality to show that a test martingale exceeds $1/\alpha$ at any time with probability at most $\alpha$.
+\item Show that for the coin with heads probability $0<p<1$ the growth rate of the betting e process with fraction $0\le\lambda<1$ bet on heads is $p\log(1+\lambda)+(1-p)\log(1-\lambda)$, and find the optimal $\lambda$.
+\item Construct a confidence sequence for the heads probability by inverting a family of e processes, and plot it along the data stream of Figure~\ref{fig:evcompare}.
+\item Explain how a safety board could use an e process to monitor an AI diagnostic for harm without fixing the number of interim analyses in advance.
+\end{exercises}

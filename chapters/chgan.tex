@@ -1,0 +1,286 @@
+\chapter{Adversarial Networks and Their GBC Equivalents}\label{ch:gan}
+
+\section{One problem, four architectures}
+
+The generative adversarial network\index{generative adversarial network} (GAN), the adversarial autoencoder (AE GAN) and the variational autoencoder GAN (VAE GAN) are three adversarial architectures. Each learns a deterministic map that turns simple noise into samples. Generative Bayesian computation (Chapter~\ref{ch:gbc}) learns a map of exactly the same kind. This chapter sets the four side by side. We describe each adversarial architecture, name the job that every component performs, and then exhibit the GBC component that performs the same job. The summary is a dictionary, Table~\ref{tab:gandict}, and an experiment on a bimodal posterior in which a quantile network beats a conditional GAN of the same size at equal compute on accuracy, on stability across random seeds and on calibration.
+
+The common starting point is a classical fact of probability.
+
+\begin{lemma}[Noise outsourcing]\label{lem:outsourcing}
+For any joint law of $(\theta,Y)$ on a Borel space there is a measurable map $G$ and a uniform random variable $\tau\sim U(0,1)$, independent of $Y$, such that
+\begin{equation}\label{eq:outsourcing}
+(Y,\theta) \stackrel{d}{=} \big(Y, G(Y,\tau)\big).
+\end{equation}
+\end{lemma}
+
+The lemma is the transfer theorem, \citet[Theorem~6.10]{kallenberg2002}. For scalar $\theta$ the map is explicit, $G(y,\tau)=F^{-1}_{\theta\mid y}(\tau)$, which is the quantile generator of Chapter~\ref{ch:gbc}. The lemma says that a generator always exists. It does not say how to find one. Unconditional generation of images takes $X=G(Z)$ with $Z\sim\N(0,I)$ and no conditioning variable. Posterior simulation takes $\theta=G(y,\tau)$. The architectures of this chapter differ chiefly in the criterion used to train $G$.
+
+\section{The generative adversarial network}
+
+\citet{goodfellow2014} train the generator by a game. A second network, the discriminator\index{discriminator} $D$, receives either a real observation $x\sim p_{\rm data}$ or a generated one $G(z)$ and outputs the probability that its input is real. The generator is trained to fool the discriminator, and the two play the game
+\begin{equation}\label{eq:ganobj}
+\min_G\max_D\; \Big\{\E_{x\sim p_{\rm data}}\log D(x) + \E_{z}\log\big(1-D(G(z))\big)\Big\},
+\end{equation}
+whose payoff we denote by $V(D,G)$. Write $p_G$ for the density of $G(z)$. The inner maximization can be done in closed form, and it reveals which statistical divergence the generator is minimizing.
+
+\begin{proposition}[Optimal discriminator]\label{prop:gandisc}
+For a fixed generator the maximizer of $V(D,G)$ over all measurable $D$ with values in $[0,1]$ is, at every $x$ with $p_{\rm data}(x)+p_G(x)>0$,
+\begin{equation}\label{eq:dstar}
+D^\star(x) = \frac{p_{\rm data}(x)}{p_{\rm data}(x)+p_G(x)},
+\end{equation}
+and at this discriminator $V(D^\star,G) = 2\,{\rm JS}(p_{\rm data}\,\|\,p_G) - \log 4$, where ${\rm JS}$ is the Jensen Shannon divergence\index{Jensen Shannon divergence}. The value is minimized if and only if $p_G=p_{\rm data}$ almost everywhere.
+\end{proposition}
+
+\begin{proof}
+Write the objective as a single integral, $V(D,G)=\int\{p_{\rm data}(x)\log D(x)+p_G(x)\log(1-D(x))\}\,dx$. For numbers $a,b\ge0$ with $a+b>0$, and with $0\log0=0$, the function $d\mapsto a\log d+b\log(1-d)$ on $[0,1]$ has its unique maximum at $d=a/(a+b)$: it is strictly concave on $(0,1)$ when $a,b>0$, and the maximum is at $d=1$ when $b=0$ and at $d=0$ when $a=0$. Maximizing the integrand pointwise gives (\ref{eq:dstar}). Substituting, with $m=\tfrac12(p_{\rm data}+p_G)$,
+\begin{align*}
+V(D^\star,G)&=\int p_{\rm data}\log\frac{p_{\rm data}}{2m}\,dx+\int p_G\log\frac{p_G}{2m}\,dx\\
+&= {\rm KL}(p_{\rm data}\,\|\,m)+{\rm KL}(p_G\,\|\,m)-\log 4,
+\end{align*}
+and the sum of the two Kullback Leibler terms is twice the Jensen Shannon divergence, which is nonnegative and vanishes only when the two densities agree.
+\end{proof}
+
+The discriminator is therefore a density ratio estimator, and the generator descends an estimate of a divergence that is recomputed at every step. Nothing in the construction requires a likelihood, which is the property that GANs share with GBC and with approximate Bayesian computation.
+
+\section{The conditional GAN and posterior sampling}
+
+\citet{mirza2014} feed a conditioning variable to both networks. With parameter $\theta$ in the role of the generated object and data $y$ as the condition, the generator is $\theta=G(y,z)$ and the discriminator sees pairs $(\theta,y)$. Training pairs come from the joint model $p(\theta)p(y\mid\theta)$, exactly as in GBC. The argument of Proposition~\ref{prop:gandisc}, applied for each fixed $y$, gives
+\begin{equation}\label{eq:cgandisc}
+D^\star(\theta,y)=\frac{p(\theta\mid y)}{p(\theta\mid y)+p_G(\theta\mid y)},
+\end{equation}
+so the equilibrium generator samples from the posterior. This is the conditional GAN\index{conditional GAN} route to simulation based inference, used for example by \citet{ramesh2022}. In principle it solves the same problem as Chapter~\ref{ch:gbc}. In practice the criterion is a saddle point, and the remainder of the chapter is about what that costs.
+
+\section{The Wasserstein GAN}
+
+The Jensen Shannon divergence has a defect that is easy to see in one dimension. If the supports of $p_{\rm data}$ and $p_G$ do not overlap then $D^\star$ is zero on one support and one on the other, the divergence equals $\log 2$ whatever the distance between the two supports, and the generator receives no gradient. Figure~\ref{fig:ganjsw} plots the divergence between two narrow normal distributions as one is moved away from the other. It saturates almost at once.
+
+\figw{chgan_jsw}{Jensen Shannon divergence and Wasserstein distance between two normal distributions with standard deviation $0.25$ as their means are separated. The divergence saturates at $\log 2$; the distance (rescaled for display) keeps growing and keeps supplying a gradient.}{fig:ganjsw}{0.8}
+
+\citet{arjovsky2017} replace the divergence with the Wasserstein distance\index{Wasserstein distance}, which, for $P$ and $Q$ with finite first moments, is by Kantorovich Rubinstein duality
+\begin{equation}\label{eq:kr}
+W_1(P,Q)=\sup_{\|f\|_{\rm Lip}\le 1}\;\big\{\E_{x\sim P}f(x)-\E_{x\sim Q}f(x)\big\}.
+\end{equation}
+The discriminator becomes a critic $f$, a network constrained to be Lipschitz, by weight clipping in the original paper and by the gradient penalty of \citet{gulrajani2017}, which penalizes the deviation of the critic's gradient norm from one at sampled interpolants between real and generated points. The critic estimates a distance that remains informative when supports are disjoint. The price is a second network, a constraint that can only be imposed approximately, and an inner optimization that must be run close to convergence for the estimate to mean anything.
+
+In one dimension none of this machinery is needed. For $p\ge1$ the $p$ Wasserstein distance is $W_p(P,Q)=\big(\inf\E|X-Y|^p\big)^{1/p}$, the infimum over all couplings $(X,Y)$ with $X\sim P$ and $Y\sim Q$; for $p=1$ it agrees with (\ref{eq:kr}).
+
+\begin{proposition}[Wasserstein distance from quantiles]\label{prop:w1quant}
+Let $P$ and $Q$ be distributions on the real line with quantile functions $F_P^{-1}$ and $F_Q^{-1}$ and finite $p$th moments. Then
+\begin{equation}\label{eq:w1quant}
+W_p^p(P,Q)=\int_0^1\big|F_P^{-1}(u)-F_Q^{-1}(u)\big|^p\,du,\qquad p\ge 1.
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+For a convex cost $c(x,y)=|x-y|^p$ the optimal coupling of two distributions on the line is the comonotone one, $(F_P^{-1}(U),F_Q^{-1}(U))$ with a single uniform $U$. This follows from convexity of $t\mapsto|t|^p$: if $x_1<x_2$ and $y_1<y_2$ then $x_1-y_1$ and $x_2-y_2$ lie between $x_1-y_2$ and $x_2-y_1$ and have the same sum, so $|x_1-y_1|^p+|x_2-y_2|^p\le|x_1-y_2|^p+|x_2-y_1|^p$. Hence uncrossing a crossed pair of atoms never increases the cost and strictly increases $\E[XY]$. For laws with finitely many atoms, an optimal coupling that maximizes $\E[XY]$ among optimal couplings therefore has no crossed pair, and so it is comonotone. The general case follows by approximating each quantile function in $L^p(du)$ by nondecreasing left continuous step functions: these are the quantile functions of laws with finitely many atoms that converge to $P$ and $Q$ in $W_p$, and both sides of (\ref{eq:w1quant}) pass to the limit. The cost of the comonotone coupling is the right side of (\ref{eq:w1quant}).
+\end{proof}
+
+A model that outputs quantile functions therefore carries its own Wasserstein distance. If a quantile network $G(y,\tau)$ is within $\epsilon$ of the posterior quantile function in $L^1(d\tau)$ then the law of its draws is within $\epsilon$ of the posterior in $W_1$. No critic has to be trained to find this out. We use (\ref{eq:w1quant}) below to score both methods against the exact posterior.
+
+\section{What adversarial training costs}
+
+The game formulation has well documented pathologies. First, the solution is a saddle point and not a minimum, and simultaneous gradient descent and ascent can cycle or diverge. Second, the generator can collapse onto a few modes that fool the current discriminator, losing the rest of the distribution. Third, the Jensen Shannon divergence is flat when supports are disjoint, so gradients vanish early in training. Fourth, the value of the game does not track sample quality, so there is no calibrated loss to monitor and no principled stopping rule. Fifth, uncertainty quantification is not the target, so the spread of $G(y,z)$ is rarely calibrated.
+
+For image synthesis the last point hardly matters: a sharp, plausible face is a success whether or not the population of faces is reproduced in the right proportions. For Bayesian computation the last point is decisive. The posterior \emph{is} the spread. A generator that places draws in the right region but with the wrong dispersion has computed the wrong answer.
+
+\subsection*{A GAN at auction}
+
+On October 25, 2018, Christie's in New York sold a GAN print on canvas, \emph{Portrait of Edmond de Belamy}, for $432{,}500$ dollars against a presale estimate of $7{,}000$ to $10{,}000$ dollars. It was billed as the first artwork made by artificial intelligence to be sold at a major auction house and was consigned by the Paris collective Obvious. The code drew heavily on open source work by Robbie Barrat, then nineteen and a recent high school graduate, who had trained a GAN on portraits and posted it online more than a year earlier. Barrat published side by side comparisons of his outputs and the portrait, and Obvious did not deny borrowing substantially from his code. The signature at the bottom right of the canvas is the objective (\ref{eq:ganobj}) itself. The blurred, smudged look of the sitter is typical of the GAN portraits of that period. As a parable of the method it is hard to improve on: striking output, uncertain provenance, and no way of reading from the training objective how good the result is.
+
+\section{Adding an encoder: AE GAN}
+
+The adversarial autoencoder of \citet{makhzani2015} adds an encoder. An encoder $E_\phi$ maps an observation $x$ to a code $z=E_\phi(x)$, a decoder $G_\psi$ maps the code back to $\hat x=G_\psi(z)$, and the pair is trained on the reconstruction error $\|x-\hat x\|^2$. A discriminator acts in the latent space and not in the data space. It compares codes $E_\phi(x)$ with draws $z'\sim p(z)$ from a chosen prior, and the encoder is trained to make the two indistinguishable. At equilibrium the aggregate distribution of the codes, $q(z)=\int q(z\mid x)p_{\rm data}(x)\,dx$ with $q(z\mid x)$ the point mass at $E_\phi(x)$, equals $p(z)$, and new samples are obtained by decoding prior draws.
+
+Two relatives are worth naming. The bidirectional GAN and adversarially learned inference \citep{donahue2017,dumoulin2017} put the discriminator on joint pairs, $(x,E(x))$ against $(G(z),z)$, so that at the optimum the encoder and the generator are inverses of one another. The $\alpha$ GAN of \citet{rosca2017} combines reconstruction with adversaries in both the data space and the code space. The common theme is that an encoder supplies a low dimensional summary of $x$, and a game forces that summary to have a known law.
+
+\section{Adding a variational bound: VAE GAN}
+
+The variational autoencoder\index{variational autoencoder} of \citet{kingma2014vae}, met in Chapter~\ref{ch:vi}, trains an encoder $q_\phi(z\mid x)$ and a decoder $p_\psi(x\mid z)$ by maximizing the evidence lower bound
+\begin{equation}\label{eq:ganelbo}
+\log p(x)\;\ge\;\E_{q_\phi}\log p_\psi(x\mid z)-{\rm KL}\big(q_\phi(z\mid x)\,\|\,p(z)\big).
+\end{equation}
+With a Gaussian likelihood on pixels the first term is a squared error, and squared error on pixels produces blurred images. \citet{larsen2016} keep the encoder and the prior term but measure reconstruction in the feature space of a discriminator. If $D_l(x)$ denotes the activations of the $l$th layer of the discriminator, the VAE GAN loss is
+\begin{equation}\label{eq:vaegan}
+\mathcal{L}={\rm KL}\big(q_\phi(z\mid x)\,\|\,p(z)\big)+\E_{q_\phi}\big\|D_l(x)-D_l(\hat x)\big\|^2+\mathcal{L}_{\rm GAN},
+\end{equation}
+where $\mathcal{L}_{\rm GAN}$ is the payoff $V(D,G)$ of (\ref{eq:ganobj}), which the discriminator maximizes, with both reconstructions and decoded prior draws presented as fakes. The decoder is shared: it is at once the VAE likelihood and the GAN generator. The encoder is amortized inference, one network that approximates every posterior $p(z\mid x)$. Two costs remain. The criterion is still a game, and there is still a variational gap, ${\rm KL}(q_\phi(z\mid x)\,\|\,p(z\mid x))$, between the encoder and the true posterior over codes.
+
+\section{The GBC architecture}
+
+Generative Bayesian computation \citep{ps2025gbc} has the same anatomy with a different training signal. A summary network $S_\phi$ maps the data $y$ to a low dimensional statistic, and a quantile network maps the summary and a uniform draw to the parameter,
+\begin{equation}\label{eq:gbcarch}
+\theta = G\big(S_\phi(y),\tau\big),\qquad \tau\sim U(0,1).
+\end{equation}
+Both networks are trained together on simulated triples $(\theta_i,y_i,\tau_i)$ by minimizing the check loss\index{check loss} of Chapter~\ref{ch:gbc},
+\begin{equation}\label{eq:ganchk}
+\min_{G,\phi}\;\E\,\rho_\tau\big(\theta-G(S_\phi(y),\tau)\big),\qquad \rho_\tau(u)=u\big(\tau-\mathbb{1}\{u<0\}\big).
+\end{equation}
+There is one criterion, one optimizer and no opponent. The loss is convex in the output of the network, and its value on held out simulations is a meaningful number that falls as the fit improves.
+
+\begin{proposition}[The minimizer is the posterior quantile function; compare Propositions~\ref{prop:gbcgen} and~\ref{prop:gbcloss}]\label{prop:ganqmin}
+Suppose $\theta$ is scalar with $\E|\theta|<\infty$. Over all measurable functions $g(y,\tau)$ the risk $\E\,\rho_\tau(\theta-g(y,\tau))$, with $(\theta,y)$ drawn from the joint model and $\tau$ independent and uniform, is minimized by $g^\star(y,\tau)=F^{-1}_{\theta\mid y}(\tau)$. Consequently $g^\star(y,\tau)$ with $\tau$ uniform is an exact posterior draw.
+\end{proposition}
+
+\begin{proof}
+With $g^\star=G$, this is Proposition~\ref{prop:gbcloss} for the first statement and Proposition~\ref{prop:gbcgen} for the last, which is the inverse distribution function method.
+\end{proof}
+
+The proposition is the GBC counterpart of Proposition~\ref{prop:gandisc}. Both identify the population optimum of the training criterion with the target distribution. The difference is that Proposition~\ref{prop:ganqmin} describes the minimum of a single risk, while Proposition~\ref{prop:gandisc} describes one half of a saddle point.
+
+\subsection*{The check loss is a proper scoring rule}
+
+Integrating the check loss over $\tau$ gives a classical object. For a predictive distribution $F$ with quantile function $Q$ and an outcome $\theta$, the continuous ranked probability score\index{continuous ranked probability score} is ${\rm CRPS}(F,\theta)=\int(F(x)-\mathbb{1}\{\theta\le x\})^2\,dx$.
+
+\begin{proposition}[Check loss and CRPS]\label{prop:gancrps}
+For any distribution $F$ on the line with finite mean,
+\begin{equation}\label{eq:crps}
+\int_0^1\rho_\tau\big(\theta-Q(\tau)\big)\,d\tau=\tfrac12\,{\rm CRPS}(F,\theta)
+\end{equation}
+and ${\rm CRPS}(F,\theta)=\E|X-\theta|-\tfrac12\,\E|X-X'|$,
+where $X$ and $X'$ are independent draws from $F$.
+\end{proposition}
+
+\begin{proof}
+For numbers $q$ and $\theta$, checking the cases $\theta<q$ and $q\le\theta$ gives $\rho_\tau(\theta-q)=\int(\mathbb{1}\{\theta\le x\}-\mathbb{1}\{q\le x\})(\mathbb{1}\{\theta\le x\}-\tau)\,dx$, with a nonnegative integrand. Put $q=Q(\tau)$ and use the fact that $Q(\tau)\le x$ if and only if $\tau\le F(x)$. By Tonelli's theorem we may integrate over $\tau$ first: for $x<\theta$ the inner integral is $\int_0^{F(x)}\tau\,d\tau=\tfrac12F(x)^2$, and for $x\ge\theta$ it is $\int_{F(x)}^1(1-\tau)\,d\tau=\tfrac12(1-F(x))^2$. Integrating over $x$ gives $\tfrac12{\rm CRPS}(F,\theta)$. The second identity is the kernel form of the score derived by \citet{gneiting2007}.
+\end{proof}
+
+The CRPS is strictly proper: its expectation under the true law of $\theta$ is uniquely minimized by reporting that law. Training a quantile network on uniformly drawn $\tau$ therefore minimizes an expected proper score, and when the fitted map is nondecreasing in $\tau$, by Exercise~\thechapter.4 the excess risk over the optimum is one half of the expected Cram\'er distance $\int(F-F_0)^2\,dx$ between the fitted and true posterior distribution functions, a constant multiple of the energy distance. This is the sense in which GBC has a calibrated loss and a GAN does not. The number printed during training means something.
+
+\subsection*{The summary network is a learned sufficient statistic}
+
+If $S(y)$ is sufficient for $\theta$ then $p(\theta\mid y)=p(\theta\mid S(y))$ and nothing is lost by passing the data through $S$. When no sufficient statistic of fixed dimension exists, the summary network learns the best statistic of the dimension it is given, in the sense of the same proper score. This is the job that the encoder does in an AE GAN, but the criterion is different. The autoencoder asks that $x$ be reconstructible from the code. GBC asks only that $\theta$ be predictable from it, which is a much weaker demand when the data are high dimensional and the parameter is not. For vector parameters the map is built coordinate by coordinate in the Knothe Rosenblatt\index{Knothe Rosenblatt map} order, $\theta_1=G_1(S,\tau_1)$, $\theta_2=G_2(S,\theta_1,\tau_2)$ and so on, as in the chain rule construction of Chapter~\ref{ch:gbc}.
+
+\section{Parzen: quantile functions are naturally deep}
+
+Why should deep networks be good at representing quantile functions? \citet{parzen1979} proposed that statistical modeling be carried out directly on the quantile function $Q(u)=F^{-1}(u)$, the density quantile function $fQ(u)=f(Q(u))$ and the quantile density\index{quantile density} $Q'(u)=1/fQ(u)$. Quantile functions obey two closure rules that densities do not.
+
+\begin{proposition}[Closure rules]\label{prop:parzen}
+(i) Composition. If $T$ is nondecreasing and left continuous and $Y=T(X)$ then $Q_Y=T\circ Q_X$. (ii) Positive combination. If $Q_1,\ldots,Q_K$ are quantile functions and $w_k\ge 0$, then $a+\sum_k w_kQ_k$ is a quantile function. Consequently any network of the form
+\begin{equation}\label{eq:parzennet}
+Q(u)=W_L\,\sigma\big(\cdots\sigma(W_1\Phi^{-1}(u)+b_1)\cdots\big)+b_L,\qquad W_\ell\ge 0,
+\end{equation}
+with a continuous nondecreasing activation $\sigma$, such as the ReLU, is a quantile function.
+\end{proposition}
+
+\begin{proof}
+(i) If $h$ is nondecreasing and left continuous on $(0,1)$ and $h(U)$ has distribution function $F$, then $\{u:h(u)\le t\}$ is an interval $(0,F(t)]$, so $h(u)\le t$ if and only if $u\le F(t)$, and $h$ is the quantile function of $F$. Apply this to $h=T\circ Q_X$, which is nondecreasing and left continuous, with $h(U)\stackrel{d}{=}T(X)=Y$. (ii) Let $U$ be uniform and set $X_k=Q_k(U)$. The variables are comonotone, and $a+\sum_kw_kX_k$ is a nondecreasing left continuous function of $U$, hence by (i) equal to its own quantile function evaluated at $U$. For the network, $\Phi^{-1}$ is the standard normal quantile function. Each affine map with nonnegative weights is a positive combination, by (ii), and each activation is a continuous nondecreasing transformation, by (i). Induction on the layers completes the argument.
+\end{proof}
+
+The converse direction is the content of Parzen's comparison density. If $F=H\circ F_0$ for a reference distribution $F_0$ and a distribution function $H$ on the unit interval, then $Q=Q_0\circ H^{-1}$, and repeated comparison against successively better continuous references $F_1,\ldots,F_{L-1}$, starting from $F_0=\Phi$, stacks into layers, $Q=T_L\circ\cdots\circ T_1\circ\Phi^{-1}$ with $T_j=Q_j\circ F_{j-1}$ and $Q_L=Q$. Depth is not imposed on GBC from outside. Composition and positive combination are the native algebra of quantiles, and a deep monotone network is that algebra written out. Densities, by contrast, are closed under mixtures, and under products only after renormalization, but not under composition, which is why density based generative models built by composition need a Jacobian or a variational bound at every layer.
+
+Parzen's picture also explains how a quantile network represents several modes. A bimodal density has a region of low density between its modes. There $fQ(u)$ is small, the quantile density $Q'(u)$ is large, and the quantile function rises steeply. A mode is thus encoded as a flat stretch of $Q$ and a gap between modes as a jump. Figure~\ref{fig:ganexact} shows this for the model used in the experiment below. Dropping a mode would mean getting $Q$ wrong on an interval of $\tau$ of positive length, and the check loss charges for every such $\tau$.
+
+\fig{chgan_exact}{The model $\theta\sim\N(0,1)$, $y\mid\theta\sim\N(\theta^2,0.5^2)$. Left: exact posterior densities at four values of the observation. Right: the corresponding quantile functions. Two modes appear as two flat stretches joined by a steep rise at $\tau=1/2$.}{fig:ganexact}
+
+\section{The dictionary}
+
+Table~\ref{tab:gandict} collects the correspondences. It can be read in three lines. First, adversary becomes proper score: the discriminator estimates a divergence so that the generator can descend it, while GBC descends the CRPS directly, and in one dimension it has the Wasserstein distance in closed form by Proposition~\ref{prop:w1quant}. Second, encoder becomes sufficient summary: both compress the high dimensional object, one for reconstruction and the other for prediction of $\theta$. Third, latent matching becomes the probability integral transform\index{probability integral transform}. An AE GAN plays a game to force codes to follow the prior. In GBC the corresponding statement, that $F_{\theta\mid y}(\theta)$ is uniform when $(\theta,y)$ is drawn from the joint model and the posterior is continuous, holds by construction at the optimum and can be checked after training by simulation based calibration\index{simulation based calibration} \citep{talts2018}. The evidence lower bound, finally, has no counterpart, because there is no variational family and so no variational gap; the prior enters through the simulator and not through a Kullback Leibler term.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Components of adversarial architectures and their GBC equivalents.}\label{tab:gandict}
+\begin{tabular}{@{}p{1.2cm}>{\raggedright}p{3.75cm}>{\raggedright\arraybackslash}p{4.95cm}@{}}
+\toprule
+& Deep learning component & GBC equivalent\\
+\midrule
+GAN & Generator $G(z)$, $z\sim\N(0,I)$ & Quantile map $G(y,\tau)$, $\tau\sim U(0,1)$\\
+& Discriminator, Jensen Shannon divergence & Check loss, CRPS, no adversary\\
+& Minimax game & Minimization of a single risk, convex in the output\\
+WGAN & Lipschitz critic estimating $W_1$ & $W_1$ in one dimension in closed form from quantile functions, no critic\\
+\midrule
+AE GAN & Encoder $E(x)$ & Summary network $S_\phi(y)$, a learned sufficient statistic\\
+& Latent adversary forcing $q(z)=p(z)$ & $F_{\theta\mid y}(\theta)\sim U(0,1)$ (continuous posterior) by construction, checked by SBC\\
+& Reconstruction $\|x-\hat x\|^2$ & Quantile prediction of $\theta$ from $S(y)$\\
+\midrule
+VAE GAN & Amortized $q_\phi(z\mid x)$ and evidence lower bound & Amortized posterior $G(S(y),\cdot)$, no variational gap\\
+& Kullback Leibler term to the prior & Prior enters through the simulator\\
+& Feature space reconstruction & Loss on $\theta$ given the summary $S_\phi$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{An experiment: a bimodal posterior}
+
+We compare the two approaches on a scalar example whose posterior has more than one mode. Let
+\begin{equation}\label{eq:ganmodel}
+\theta\sim\N(0,1),\qquad y\mid\theta\sim\N(\theta^2,0.5^2).
+\end{equation}
+The likelihood depends on $\theta$ only through $\theta^2$, so the data cannot determine the sign of $\theta$, and for $y_0$ well above zero the posterior has two symmetric modes near $\pm\sqrt{y_0}$, and for small $y_0$ the modes merge (Figure~\ref{fig:ganexact}). The exact posterior is available on a grid, so every error can be measured.
+
+Both methods use the same network, three hidden layers of 64 ReLU units, with inputs $(y,\tau)$ for GBC and $(y,z)$ with $z\sim\N(0,1)$ for the conditional GAN, whose discriminator has the same architecture again. GBC is trained with Adam at learning rate $10^{-3}$ on the check loss. The GAN is trained with Adam at the customary settings for adversarial training, learning rate $2\times10^{-4}$ and first moment parameter $0.5$, and the generator is updated with the standard non saturating loss $-\E\log D(G(y,z),y)$ in place of the minimax term of (\ref{eq:ganobj}). Batches are of size 1024, freshly simulated at every step. Each method is run from five random seeds. The GAN runs for 6000 steps. GBC is run twice, for 6000 steps, which matches the number of updates, and for 18000 steps, which matches the wall clock time, since a GAN step updates two networks and costs about three GBC steps. Accuracy is measured at four observations, $y_0\in\{0.5,1,2,3\}$, from 20000 draws, by the Kolmogorov Smirnov distance to the exact posterior distribution function and by $W_1$ computed from (\ref{eq:w1quant}).
+
+\begin{table}[htbp]
+\centering\footnotesize\setlength{\tabcolsep}{4.5pt}
+\caption{Bimodal posterior experiment, means over five seeds. Kolmogorov Smirnov (KS) and Wasserstein ($W_1$) distances to the exact posterior at observation $y_0$; wall clock seconds per run on a single processor thread.}\label{tab:ganexp}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+& \multicolumn{4}{c}{KS at $y_0$} & \multicolumn{2}{c}{$W_1$ at $y_0$} & \\
+& 0.5 & 1 & 2 & 3 & 2 & 3 & seconds\\
+\midrule
+GBC, 6000 steps & 0.027 & 0.028 & 0.052 & 0.075 & 0.086 & 0.126 & 12\\
+GBC, 18000 steps & 0.023 & 0.029 & 0.040 & 0.060 & 0.048 & 0.084 & 36\\
+Conditional GAN & 0.047 & 0.056 & 0.138 & 0.191 & 0.099 & 0.123 & 35\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ganexp} gives the results. Three findings stand out.
+
+\emph{Accuracy.} At equal wall clock time GBC has the smaller Kolmogorov Smirnov distance at every observation, by a factor of about two at $y_0=0.5$ and $1$ and by a factor of more than three at $y_0=2$ and $3$, where the posterior is cleanly bimodal. Even at one third of the compute, GBC at 6000 steps beats the GAN on this measure everywhere. On $W_1$ the picture is more even at equal step count, $0.086$ against $0.099$ at $y_0=2$ and $0.126$ against $0.123$ at $y_0=3$, and GBC pulls ahead at equal time, $0.048$ and $0.084$. The reason the two metrics disagree is instructive and we return to it below.
+
+\emph{Stability.} Figure~\ref{fig:ganks} plots the distance for every seed. The GBC runs sit in a tight band. The GAN runs fan out as the modes separate: at $y_0=3$ the standard deviation of the Kolmogorov Smirnov distance across seeds is $0.066$ for the GAN and $0.012$ for GBC at equal time. A user who trains one GAN does not know which of these runs has been drawn, and the training objective will not say.
+
+\figw{chgan_ks_seeds}{Kolmogorov Smirnov distance to the exact posterior at four observations. Points are individual seeds, lines are means over five seeds.}{fig:ganks}{0.82}
+
+\emph{Shape.} Figure~\ref{fig:ganbimodal} overlays the draws from all five seeds at $y_0=2$ on the exact density. The conditional GAN does not collapse onto one mode here. It finds both. What it gets wrong is the width: each mode is far too narrow, and the height and location vary from seed to seed. This is why its $W_1$ is respectable while its Kolmogorov Smirnov distance is poor. The draws are near the right places, so the transport cost is modest, but the distribution function is wrong almost everywhere. For inference this is a serious error, because narrow modes overstate local certainty. The Kolmogorov Smirnov distance registers a localized error in the distribution function at its full height, whereas $W_1$ integrates it over the line and so responds to its extent. Figure~\ref{fig:ganqmap} shows what GBC has learned instead: the quantile map $\tau\mapsto G(y_0,\tau)$ lies close to the exact posterior quantile function, with the two flat stretches and the steep rise near $\tau=1/2$ that Parzen's picture predicts.
+
+\fig{chgan_bimodal_seeds}{Draws at $y_0=2$ from five independently trained networks of each kind, with the exact posterior density in black. The GAN finds both modes but makes each too narrow. GBC was trained for 18000 steps.}{fig:ganbimodal}
+
+\figw{chgan_qmap}{The learned GBC quantile map at $y_0=2$ against the exact posterior quantile function. GBC was trained for 6000 steps.}{fig:ganqmap}{0.62}
+
+\subsection*{Calibration}
+
+Accuracy at four observations might be luck. Simulation based calibration tests the whole amortized posterior at once. Draw $(\theta,y)$ from the joint model, draw 200 values from the fitted posterior at that $y$, and record the rank of the true $\theta$ among them. If the fitted posterior is exact the rank is uniform on $\{0,\ldots,200\}$. Figure~\ref{fig:gansbc} shows histograms of 15000 ranks for each method, 3000 from each seed, in 20 bins. A chi square statistic for uniformity, computed for each seed from its 3000 ranks with equal expected counts in the 20 bins and then averaged over seeds, has expected value about 20.4 under exact calibration: 19 for the degrees of freedom, plus a small excess because the first bin holds 11 of the 201 possible ranks and each other bin holds 10. It is 52 for GBC at 6000 steps, 48 for GBC at 18000 steps, and 266 for the conditional GAN. Because the posterior is symmetric and, for most simulated $y$, bimodal, the hump in the middle and the spike at the edge of the GAN histogram are what modes that are too narrow and slightly misplaced produce: a true $\theta$ just outside a narrow mode ranks near the middle or near an end. The central interval of ranks 11 to 189, whose coverage under exact calibration is $179/201\approx0.89$, covers $0.90$ for GBC and $0.88$ for the GAN; central intervals hide a good part of the miscalibration that the rank histogram reveals, an echo of the warning in Chapter~\ref{ch:gbc} that passing one calibration check does not prove that a posterior is right.
+
+\fig{chgan_sbc}{Simulation based calibration. Rank of the true $\theta$ among 200 posterior draws, pooled over five seeds. The horizontal line is the average count per bin, 750; under exact calibration the first bin, which holds 11 of the 201 possible ranks, expects about 821 and each other bin about 746.}{fig:gansbc}
+
+Neither GBC statistic is near 20, and we do not claim that it should be. A network of this size trained for under a minute has a visible residual error, and with 3000 ranks per seed the test is powerful enough to see it. The comparison is between a small departure from calibration and a large one.
+
+\subsection*{What the experiment does and does not show}
+
+The experiment is one model with a scalar parameter. The GAN is the original conditional GAN, not a Wasserstein GAN with gradient penalty, and it was not tuned beyond the customary settings; a longer or more carefully regularized run might narrow the gap. The comparison is nevertheless a fair one in the sense that matters to a practitioner. Both methods saw the same simulator and the same architecture, GBC was given about the same time, and GBC required no tuning at all because its loss is a risk to be minimized and not a game to be balanced. The natural next steps are a gradient penalty baseline and vector parameters through the Knothe Rosenblatt construction, which are set as exercises.
+
+\section{Where adversarial training still wins}
+
+None of this argues against GANs for the purpose for which they were invented. In image synthesis there is no simulator of the joint distribution of a parameter and data, the object to be generated has hundreds of thousands of coordinates with no natural ordering, and the perceptual quality of a single sample matters more than the calibration of the population. A learned discriminator is then a learned loss function, and that is a real asset when no good loss is known in advance. It is the reason the VAE GAN measures reconstruction in discriminator features, and it is why adversarial terms survive inside modern image and audio decoders alongside the diffusion models of Chapter~\ref{ch:diffusion}.
+
+Simulation based Bayesian computation of this kind is the opposite regime. The model can be simulated, the parameter is low dimensional, a strictly proper loss is known in closed form, and calibration is the entire point. In that regime the adversary solves a problem that does not need solving. The quantile network asks the question directly, and the answer comes with a loss that can be read.
+
+\subsection*{Toward AGI}
+
+The comparison of this chapter is a lesson in verification. The adversarial game has no loss that can be read, and the quantile network has a proper scoring rule and a calibration test. For a general agent, a training signal that can be checked is worth more than one that produces striking samples (Chapter~\ref{ch:verify}).
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item GAN, AE GAN, VAE GAN and GBC all learn a deterministic map from noise to samples; they differ in the training criterion.
+\item The optimal discriminator is a density ratio and the GAN generator minimizes the Jensen Shannon divergence; the conditional GAN targets the posterior.
+\item In one dimension Wasserstein distances are integrals of quantile differences, so a quantile network needs no critic.
+\item The check loss integrated over $\tau$ is half the CRPS, a strictly proper scoring rule, minimized by the posterior quantile function.
+\item Encoder corresponds to sufficient summary, latent adversary to the probability integral transform, and the evidence lower bound has no counterpart because there is no variational gap.
+\item Monotone networks with nonnegative weights are quantile functions by Parzen's closure rules.
+\item On a bimodal posterior at equal compute, GBC is more accurate, more stable across seeds and better calibrated than a conditional GAN, which finds both modes but makes them too narrow.
+\end{itemize}
+
+\section*{Notes and further reading}
+The GAN is from \citet{goodfellow2014}, the conditional GAN from \citet{mirza2014} and its use for simulation based inference from \citet{ramesh2022}. The Wasserstein GAN is from \citet{arjovsky2017} with the gradient penalty of \citet{gulrajani2017}. The adversarial autoencoder is from \citet{makhzani2015}, bidirectional and adversarially learned inference from \citet{donahue2017} and \citet{dumoulin2017}, the $\alpha$ GAN from \citet{rosca2017} and the VAE GAN from \citet{larsen2016}. Noise outsourcing is in \citet{kallenberg2002}. Proper scoring rules and the kernel form of the CRPS are in \citet{gneiting2007}; the quantile approach to modeling is from \citet{parzen1979}; simulation based calibration is from \citet{talts2018}. GBC is developed in \citet{ps2025gbc}. The code for the experiment, which uses PyTorch, is in the folder \texttt{scripts/gan\_gbc} of the source archive, and the numpy figures are produced by \texttt{part11.py}.
+
+\begin{exercises}
+\item Justify the saturation at $\log 2$ in the Wasserstein GAN section by showing, with $m=\tfrac12(p+q)$, that ${\rm KL}(p\,\|\,m)+{\rm KL}(q\,\|\,m)\le 2\log 2$ with equality when $p$ and $q$ have disjoint supports.
+\item Let $P=\N(0,s^2)$ and $Q=\N(\delta,s^2)$. Show from Proposition~\ref{prop:w1quant} that $W_p(P,Q)=|\delta|$ for every $p\ge1$, and reproduce Figure~\ref{fig:ganjsw}.
+\item Prove the kernel form of the score in Proposition~\ref{prop:gancrps} by writing $\E|X-\theta|=\int\{F(x)\mathbb{1}\{x<\theta\}+(1-F(x))\mathbb{1}\{x\ge\theta\}\}\,dx$ and a similar identity for $\E|X-X'|$.
+\item Show that the expected excess check loss of a quantile function $Q$ over the true quantile function, integrated over $\tau$, equals $\tfrac12\int(F(x)-F_0(x))^2\,dx$, where $F$ is the distribution function associated with $Q$, $F_0$ is the true distribution function, and both laws have finite first absolute moments.
+\item Give an example of two quantile functions whose difference is not a quantile function, and explain why the constraint $W_\ell\ge0$ in (\ref{eq:parzennet}) cannot be dropped.
+\item For the model (\ref{eq:ganmodel}), find the posterior modes as a function of $y_0$ and the value of $y_0$ at which the posterior changes from unimodal to bimodal.
+\item Rerun the experiment with a Wasserstein GAN with gradient penalty in place of the conditional GAN, following Algorithm 1 of \citet{gulrajani2017}, with the interpolation between real and generated parameters at the same observation $y$. Does the calibration of the GAN improve, and at what cost in time?
+\item Extend the model to $\theta\sim\N(0,I_2)$ with $y\mid\theta\sim\N(\|\theta\|^2,0.5^2)$. Show that for $y_0>1/8$ the posterior has a ring of modes of radius $\sqrt{y_0-1/8}$. Fit a two stage Knothe Rosenblatt GBC at $y_0=2$ and examine the conditional quantile map of $\theta_2$ given $\theta_1$.
+\end{exercises}

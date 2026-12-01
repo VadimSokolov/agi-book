@@ -1,0 +1,110 @@
+\chapter{Fast Compute: Scale Mixture EM}\label{ch:fastcompute}
+
+\section{The learning rate problem}
+
+Every first order optimizer used in deep learning has a learning rate\index{learning rate}. Adam\index{Adam} has three hyperparameters besides, and AdamW adds a weight decay\index{weight decay}. In practice these are tuned by grid search, which multiplies the cost of training by the size of the grid. In \citet{ps2026fast} we asked whether the learning rate can be eliminated altogether for the large class of losses that admit a scale mixture\index{scale mixture} representation. The answer is yes: the latent variables of the mixture supply a per observation and per parameter scaling that plays the role of the one Adam estimates from gradient moments, and the EM algorithm\index{EM algorithm} built on them needs no step size.
+
+\section{Scale mixture EM}
+
+Consider minimizing a penalized loss
+\begin{equation}
+\mathcal{L}(\beta) = \sum_{i=1}^n \ell(y_i, x_i^\top\beta) + \sum_{j=1}^p \phi(\beta_j/\tau),
+\end{equation}
+where both $\ell$ and $\phi$ have variance mean mixture\index{variance mean mixture} representations as in Chapter~\ref{ch:augmentation}. Introduce observation weights $\omega_i$ for the loss and parameter weights $\lambda_j$ for the penalty. Conditional on the weights, the problem is a weighted ridge regression\index{ridge regression}. The E step replaces the weights by their conditional expectations, which have closed forms determined by the derivatives of $\ell$ and $\phi$:
+\begin{equation}
+\hat\omega_i = \frac{\ell'(z_i)+\kappa_i}{z_i - m_i}, \qquad \hat\lambda_j = \frac{\phi'(\beta_j/\tau)}{\beta_j/\tau},
+\end{equation}
+where $z_i=x_i^\top\beta$, $m_i$ is a location term from the mixture, $\ell'$ is the derivative in $z_i$, and $\kappa_i$ is the coefficient of $z_i$ in the log likelihood contributed by the mean of a variance mean mixture ($\kappa_i=0$ for a scale mixture, $\kappa_i=y_i-\tfrac12$ for logistic loss). Values of the form $0/0$ in these ratios are read as limits, and for nonsmooth penalties such as the lasso $\hat\lambda_j$ is safeguarded near $\beta_j=0$. For logistic loss the observation weight is the Pólya Gamma\index{Pólya Gamma} mean
+\begin{equation}
+\hat\omega_i = \frac{\tanh(z_i/2)}{2z_i}.
+\end{equation}
+
+\begin{algo}{Scale mixture EM (SM EM)}{alg:smem}
+\item Initialize $\beta^{(0)}$.
+\item E step: compute $\hat\omega_i$ from $z_i=x_i^\top v^{(t)}$ and $\hat\lambda_j$ from $v_j^{(t)}$, where $v^{(t)}=\beta^{(t)}$ unless step 4 is used.
+\item M step: solve $(\tau^{-2}\hat\Lambda + X^\top\hat\Omega X)\,\beta^{(t+1)} = X^\top(\hat\Omega m+\kappa)$, where $\hat\Omega=\operatorname{diag}(\hat\omega_i)$, $\hat\Lambda=\operatorname{diag}(\hat\lambda_j)$, and $m$ and $\kappa$ collect the $m_i$ and $\kappa_i$ ($m=0$ and $\kappa_i = y_i-\tfrac12$ for logistic loss; $m=y$ and $\kappa=0$ for scale mixture regression).
+\item Optionally extrapolate the point for the next E step: $v^{(t+1)} = \beta^{(t+1)} + \frac{t+1}{t+4}\big(\beta^{(t+1)}-\beta^{(t)}\big)$ (Nesterov), keeping the M step output $\beta^{(t+1)}$ itself.
+\item Repeat until the change in the objective falls below a tolerance or an iteration cap is reached, and return the last $\beta^{(t+1)}$.
+\end{algo}
+
+The weights play the roles of Adam\index{Adam}'s second moment scaling and AdamW's decoupled weight decay\index{weight decay}, but they come from the model rather than from running averages of gradients. Figure~\ref{fig:smemweights} plots the observation weight functions for logistic, Student $t$ and Huber\index{Huber} losses. Observations with large margins receive small weight; for the robust losses, outliers receive small weight. This is automatic downweighting, determined by the likelihood.
+
+\fig{ch08_weights}{E step weight functions. These latent weights set the effective step size of each observation, replacing a learning rate.}{fig:smemweights}
+
+\section{Monotonicity and acceleration}
+
+Because SM EM is an EM algorithm\index{EM algorithm}, and EM is a majorize minimize algorithm, the objective never increases. For logistic loss the majorizer is the quadratic bound of Jaakkola and Jordan, which is tighter than the uniform curvature bound used by gradient descent with step $1/L$: the curvature is adapted to each observation's current margin. Each SM EM step is therefore a Newton like step with a guaranteed decrease.
+
+Nesterov\index{Nesterov} extrapolation trades the monotonicity guarantee for speed. On ill conditioned problems the extrapolated method lowers the final loss substantially; a simple safeguard, rejecting the extrapolation when the objective increases, restores monotonicity at negligible cost. Whether the accelerated method attains the $O(1/t^2)$ rate with adaptive curvature is, as far as we know, an open problem.
+
+\input{chapters/x/smem}
+
+\section{Experiments}
+
+Figure~\ref{fig:smemconv} reproduces the main comparison of \citet{ps2026fast} on our own simulated example: logistic regression\index{logistic regression} with $n=3000$ observations and $p=100$ predictors whose population covariance has condition number 300. SM EM, without any tuning, reduces the excess loss by many orders of magnitude within about fifty iterations. Adam\index{Adam}, with its learning rate\index{learning rate} chosen as the best of a four point grid, needs well over a thousand iterations to reach the same accuracy, and plain gradient descent is still far from the optimum after two thousand.
+
+\fig{ch08_smem_conv}{Excess loss on an ill conditioned logistic regression. SM EM needs no learning rate and converges in tens of iterations; gradient methods need thousands.}{fig:smemconv}
+
+Table~\ref{tab:smem} scales the problem from $p=20$ to $p=400$ with population covariance condition number equal to $p$. With enough iterations both methods reach the same penalized loss, so the comparison is about cost. Adam\index{Adam} with a four point learning rate\index{learning rate} grid and 1000 iterations per grid point is roughly seventeen to twenty eight times slower in wall clock time than forty iterations of SM EM with Nesterov\index{Nesterov} extrapolation. The per iteration cost of SM EM is higher because it solves a $p\times p$ linear system, and the ratio narrows for $p\ge100$ (Figure~\ref{fig:smemscaling}). For very large $p$, the linear solve can be replaced by conjugate gradients or by the sequential Monte Carlo solver described in the paper.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Final penalized loss and wall clock seconds for Adam with a four point learning rate grid (1000 iterations each) and SM EM with Nesterov extrapolation (40 iterations). Computed for this book; wall clock times vary a little from run to run and machine to machine.}\label{tab:smem}
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+& \multicolumn{2}{c}{final loss} & \multicolumn{2}{c}{seconds}\\
+$p$ & Adam grid & SM EM & Adam grid & SM EM\\
+\midrule
+20 & 0.2953 & 0.2953 & 0.97 & 0.038\\
+50 & 0.4402 & 0.4402 & 1.59 & 0.057\\
+100 & 0.3479 & 0.3479 & 2.64 & 0.091\\
+200 & 0.3384 & 0.3384 & 3.53 & 0.175\\
+400 & 0.3508 & 0.3508 & 8.75 & 0.334\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\fig{ch08_scaling}{Final loss (left) and wall clock time (right) as the dimension grows. In the left panel the loss curves of SM EM and the Adam grid coincide, so the SM EM curve hides the other.}{fig:smemscaling}
+
+\section{Regularization paths for free}
+
+The M step requires $X^\top\hat\Omega X$, the dominant cost. Along a regularization path\index{regularization path}, where only the penalty weight changes from one problem to the next, this matrix changes slowly. Our paper shows that sharing these sufficient statistics\index{sufficient statistics} across a 40 point path, with warm starts, cuts the runtime of the whole path by an order of magnitude relative to a tuned Adam\index{Adam} protocol, because the expensive quantities are shared across neighboring points of the path instead of recomputed for each. This is the sense in which latent variable algorithms are ``fast compute'': they convert optimization into a small number of linear algebra problems with shared structure, and linear algebra is what modern hardware does best.
+
+\section{Connections}
+
+SM EM unifies several algorithms that are usually presented separately.
+\begin{itemize}[itemsep=1pt]
+\item Iteratively reweighted least squares for generalized linear models is SM EM, in its Newton form, with the mixture weights replaced by the Fisher weights.
+\item The lasso EM algorithm with weights $1/|\beta_j|$ is SM EM for the Laplace prior.
+\item EM for the horseshoe penalty, reviewed in \citet{bhadra2019}, is SM EM with half Cauchy local scales.
+\item Student $t$ robust regression is SM EM with the corresponding observation weights; Huber regression is its MM analogue, with weights $\min(1,\delta/|r_i|)$ from the quadratic envelope of the Huber loss.
+\item EM for quantile regression, using the variance mean mixture representation of the check loss defined in Chapter~\ref{ch:gbc}, is SM EM for that loss.
+\end{itemize}
+The common structure is the variance mean mixture\index{variance mean mixture} of \citet{polsonscott2013vmm} combined with the duality of \citet{polsonscott2016duality}.
+
+\section{Toward deep networks}
+
+Can SM EM train a deep network? For the last layer of a classifier, yes: it is a logistic regression\index{logistic regression} in the penultimate features. For earlier layers the loss is not a mixture in the weights, and layerwise EM would need an augmentation of the activations that makes the complete data objective quadratic in that layer's weights. Hybrid schemes that use SM EM for the output layer and a first order method for the representation are a promising direction, especially for fine tuning where the representation changes slowly.
+
+\subsection*{Toward AGI}
+
+An agent that learns continually cannot have a person tuning its learning rate for each new task. Algorithms whose step sizes are determined by the model, as in scale mixture EM, are a small but necessary part of autonomy.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Scale mixture EM replaces learning rates by latent weights determined by the model.
+\item Each step is a weighted ridge regression with a guaranteed decrease of the objective.
+\item Nesterov extrapolation accelerates SM EM substantially on ill conditioned problems.
+\item Shared sufficient statistics make whole regularization paths cheap.
+\end{itemize}
+
+\section*{Notes and further reading}
+The method and its experiments are in \citet{ps2026fast}. Its ingredients are the variance mean mixtures of \citet{polsonscott2013vmm}, the duality of \citet{polsonscott2016duality}, and the acceleration of \citet{nesterov1983}. The EM algorithm itself is from \citet{dempster1977}.
+
+\begin{exercises}
+\item Derive the E step weight for the logistic loss from the Pólya Gamma representation and show that it lies in $(0,1/4]$.
+\item Use the Jaakkola Jordan quadratic bound to show that the SM EM step for ridge penalized logistic regression makes the penalized objective nonincreasing.
+\item Implement the safeguarded Nesterov version of SM EM and compare the number of rejected extrapolations on well conditioned and ill conditioned problems.
+\item For Student $t$ regression with $\nu$ degrees of freedom, derive the observation weights and show that they recover the classical iteratively reweighted least squares algorithm.
+\item Estimate the crossover dimension $p$ at which one SM EM iteration costs as much as a full Adam grid search on your hardware.
+\end{exercises}

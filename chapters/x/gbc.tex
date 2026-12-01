@@ -1,0 +1,32 @@
+\section{Why the quantile map is the posterior}
+
+Two short results justify the construction.
+
+\begin{proposition}[Existence of the generator]\label{prop:gbcgen}
+Let $\theta$ be a real parameter with conditional posterior distribution $F_{\theta\mid y}$, which need not have a density, and define $G(y,u)=\inf\{t:F_{\theta\mid y}(t)\geq u\}$. If $U$ is uniform on $(0,1)$ and independent of $y$, then $G(y,U)$ has the posterior distribution $p(\theta\mid y)$ for every $y$.
+\end{proposition}
+
+\begin{proof}
+For any $t$, $G(y,u)\leq t$ if and only if $u\leq F_{\theta\mid y}(t)$, by right continuity of the distribution function. Hence, conditioning on $y$ and using the independence of $U$, $\Prob(G(y,U)\leq t\mid y)=F_{\theta\mid y}(t)$.
+\end{proof}
+
+\begin{proposition}[The check loss identifies the generator]\label{prop:gbcloss}
+Let $(\theta,y)$ be drawn from the joint model with $\E|\theta|<\infty$ and let $\tau$ be uniform on $(0,1)$, independent of them. Among all measurable $q(y,\tau)$, the expected loss $\E[\rho_\tau(\theta-q(y,\tau))]$ is minimized by $q(y,\tau)=G(y,\tau)$.
+\end{proposition}
+
+\begin{proof}
+Condition on $(y,\tau)$. The inner problem is to choose a number $q$ minimizing $\E[\rho_\tau(\theta-q)\mid y]$, a convex function of $q$ whose right derivative is $F_{\theta\mid y}(q)-\tau$ and whose left derivative is $F_{\theta\mid y}(q-)-\tau$ (Exercise~\thechapter.1). It is minimized at any $\tau$ quantile of $p(\theta\mid y)$, and $G(y,\tau)$ is one. It is measurable in $(y,\tau)$, because $\{G(y,\tau)\le t\}=\{\tau\le F_{\theta\mid y}(t)\}$. Minimizing pointwise minimizes the expectation.
+\end{proof}
+
+Together they say that with unlimited simulations and a sufficiently flexible network, minimizing \eqref{eq:gbcloss} returns the exact posterior sampler. In practice both resources are finite, and the propositions tell us what to check.
+
+\subsection{Calibration, and what it does not prove}
+
+A first check is marginal calibration: on fresh simulations from the joint model, the event $\theta\leq\hat q_\tau(y)$ should occur with frequency $\tau$. Figure~\ref{fig:gbccalib} shows the check for three fitted maps: a linear quantile map for the normal model, and a linear map and a random feature map for a model with a bimodal prior, $\theta=\pm1.5$ with equal probability plus normal noise of standard deviation 0.3, observed once with unit noise. All three lie on the diagonal; the largest deviations are 0.009, 0.007 and 0.012.
+
+\figw{ch13_calibration}{Marginal calibration of three GBC quantile maps on 5000 fresh simulations.}{fig:gbccalib}{0.8}
+
+It would be a mistake to conclude that all three are good posterior approximations. Any quantile regression with an intercept is marginally calibrated at the population optimum, and approximately so in a fitted sample, because the first order condition of the check loss forces the fraction of negative residuals to equal $\tau$. Marginal calibration is necessary, not sufficient. Figure~\ref{fig:gbcbimodal} looks at the conditional answer for one observed value, $y=0.4$, where the exact posterior puts about a quarter of its mass on the lower mode and three quarters on the upper, so that its quantile function rises almost vertically between plateaus near $-1.4$ and $1.4$ at about $\tau=0.25$. The linear map, which is affine in $y$ at each level $\tau$, draws a gently curved diagonal through the rise, with a root mean squared error of 0.79 over the quantile grid. The random feature map bends toward the truth and reduces the error to 0.34, but still smooths the rise. A sharper fit needs a more expressive network or a larger simulation budget. The lesson is general for amortized inference: check conditional accuracy on cases with known answers, and do not rely on marginal diagnostics alone.
+
+\fig{ch13_bimodal}{Posterior quantile functions at the observed value $y=0.4$ under a bimodal prior: exact, linear quantile map and random feature quantile map.}{fig:gbcbimodal}
+

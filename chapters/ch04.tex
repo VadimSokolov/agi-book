@@ -1,0 +1,112 @@
+\chapter{Deep Learning: A Bayesian Perspective}\label{ch:dlbayes}
+
+\section{Deep learners as hierarchical models}
+
+A deep learner with $L$ layers maps an input $x$ to an output through a composition of semi affine maps,
+\begin{equation}\label{eq:dl}
+\hat y(x) = (f_L\circ f_{L-1}\circ\cdots\circ f_1)(x), \qquad f_l(z) = \sigma_l(W_l z + b_l),
+\end{equation}
+where $\sigma_l$ is an activation function applied elementwise. In \citet{ps2017bayes} we argued that \eqref{eq:dl} should be read as a stochastic hierarchical model\index{hierarchical model}. The data model is $y\mid x,\theta \sim p(y\mid \hat y_\theta(x))$, for example Gaussian for regression or categorical with softmax probabilities for classification. The parameters $\theta=(W_l,b_l)_{l=1}^L$ carry a prior, and the layers $z_l = f_l(z_{l-1})$, with $z_0=x$, are deterministic latent variables. Training by minimizing
+\begin{equation}\label{eq:dlobj}
+\mathcal{L}(\theta) = -\sum_{i=1}^n \log p\big(y_i\mid\hat y_\theta(x_i)\big) + \lambda\,\phi(\theta)
+\end{equation}
+is maximum a posteriori estimation with prior $p(\theta)\propto\exp(-\lambda\phi(\theta))$. Weight decay\index{weight decay} is a Gaussian prior; an $\ell_1$ penalty is a Laplace prior; early stopping\index{early stopping} is, to first order, a Gaussian prior whose precision decreases with training time.
+
+This dictionary has practical consequences. It says that the regularization strength $\lambda$ is a prior hyperparameter that can be learned by marginal likelihood\index{marginal likelihood} or by hierarchical modeling rather than by grid search. It says that ensembles over random initializations and data resamples approximate a posterior predictive\index{posterior predictive}. And it says that the outputs of a trained network should be accompanied by uncertainty statements.
+
+\section{Activation functions}
+
+The activation functions in common use are shown in Figure~\ref{fig:activations}. The rectified linear unit $\max(z,0)$ dominates because it does not saturate for positive inputs, its gradient is cheap, and networks built from it are continuous piecewise linear functions. A ReLU\index{ReLU} network with $L$ layers of width $m$ can have a number of linear pieces exponential in $L$, which is one formal sense in which depth helps. Smooth variants such as softplus $\log(1+e^z)$ and GELU $z\,\Phi(z)$, with $\Phi$ the standard normal distribution function, are used in transformers\index{transformer}. From the Bayesian point of view, GELU is the expected value of $z\cdot\mathbb{1}\{z>\epsilon\}$ with $\epsilon\sim\N(0,1)$: the ReLU gate $z\cdot\mathbb{1}\{z>0\}$ with its threshold made random and then averaged out.
+
+\fig{ch04_activations}{Common activation functions. ReLU is piecewise linear; GELU and softplus are smooth approximations.}{fig:activations}
+
+\section{Depth and fitting}
+
+Figure~\ref{fig:reludepth} fits ReLU\index{ReLU} networks of increasing depth to 120 noisy observations of $\sin 2x + 0.3x$. The shallow network with 8 units produces a coarse piecewise linear fit, flat below $x\approx-0.4$. After the same 2500 gradient steps, two hidden layers of 32 units capture the central rise and fall but miss the outer peaks, and three layers follow the data more closely on the left but still miss the rise near $x=3$. All three are affine beyond their outermost breakpoints, so they extrapolate linearly far from the data, a generic property of ReLU networks that matters for out of distribution inputs.
+
+\fig{ch04_relu_depth}{ReLU networks of increasing depth fitted by full batch gradient descent with momentum. All extrapolate linearly far from the data.}{fig:reludepth}
+
+\section{Training dynamics}
+
+The objective \eqref{eq:dlobj} is nonconvex. It is minimized by stochastic gradient descent\index{stochastic gradient descent} and its relatives, studied in Chapter~\ref{ch:sgd}. Figure~\ref{fig:momentum} compares plain gradient descent with heavy ball momentum\index{momentum} $v_{t+1} = \mu v_t - \eta\nabla\mathcal{L}(\theta_t)$, $\theta_{t+1}=\theta_t+v_{t+1}$. With $\mu=0.9$ the effective step is ten times larger along directions of consistent gradient, and training reaches the first loss plateau much faster, while $\mu=0.98$ escapes that plateau to a much lower loss. Our early paper on the computational aspects of deep learning \citep{ps2020comp} surveyed these methods; a Bayesian reading of momentum is that it is a discretization of underdamped Langevin\index{Langevin} dynamics without the noise.
+
+\fig{ch04_momentum}{Training loss for the same network with three momentum settings. Momentum accelerates convergence along low curvature directions.}{fig:momentum}
+
+\section{Dropout as a spike and slab prior}
+
+Dropout\index{dropout} \citep{srivastava2014} multiplies each unit by an independent Bernoulli variable during training. Consider a single layer with weights $w_j$ and dropout indicators $\delta_j\sim\text{Bernoulli}(p)$. When $w_j$ carries a continuous prior, the effective weight $\delta_jw_j$ has a mixture distribution with an atom at zero and a continuous slab, which is the point mass spike and slab\index{spike and slab} prior of \citet{mitchell1988}; \citet{george1993} used a continuous narrow Gaussian spike instead (Figure~\ref{fig:spikeslab}). In \citet{ps2017bayes} we showed, as \citet{srivastava2014} had also shown, that for a linear model, averaging the dropout objective over the indicators gives
+\begin{equation}
+\begin{split}
+\E_\delta\big\|y - X(\delta\odot w)\big\|^2 &= \|y - pXw\|^2\\
+&\quad + p(1-p)\,w^\top\operatorname{diag}(X^\top X)\,w,
+\end{split}
+\end{equation}
+where $\odot$ denotes elementwise multiplication. This is a ridge regression\index{ridge regression} with a data dependent penalty \citep{wager2013}. Dropout\index{dropout} is therefore regularization by a prior that is adaptive to the scale of each feature. Monte Carlo dropout at prediction time \citep{gal2016} then approximates a posterior predictive\index{posterior predictive} by averaging over random masks.
+
+\fig{ch04_spikeslab}{Dropout induces a spike and slab distribution on effective weights. A Laplace prior, the Bayesian version of the lasso, is shown for comparison.}{fig:spikeslab}
+
+\section{Ensembles and uncertainty}
+
+A deep ensemble\index{deep ensemble} trains several networks from different initializations on resampled data and averages them. Figure~\ref{fig:ensemble} shows 25 networks trained on random 80 percent subsamples. The spread of the ensemble widens in regions with few data points and outside the data range. Ensembles are a rough approximation to the posterior predictive\index{posterior predictive} in which the ``posterior draws'' are local optima found by randomized optimization. The weighted Bayesian bootstrap\index{weighted Bayesian bootstrap} of Chapter~\ref{ch:wbb} makes this approximation precise: with exponential random weights on the likelihood terms and a random weight on the prior term, the distribution of optima approximates the posterior.
+
+\fig{ch04_ensemble}{An ensemble of 25 ReLU networks fitted to random subsamples. The band runs from the 5th to the 95th percentile of ensemble predictions.}{fig:ensemble}
+
+\section{Posterior concentration for sparse deep networks}
+
+Can a Bayesian deep network learn at the optimal rate? \citet{polsonrockova2018} answered yes for sparse ReLU\index{ReLU} networks. Place a spike and slab\index{spike and slab} prior on the weights of a network with depth $L\asymp\log n$ and with priors on its width $N$ and on the number of active weights, which sets the sparsity level. If the true function is $\alpha$ H\"older smooth in $d$ dimensions, the posterior concentrates around it in empirical $L_2$ norm at rate
+\begin{equation}
+\varepsilon_n = n^{-\alpha/(2\alpha+d)}\log^{\delta}n
+\end{equation}
+for some $\delta>0$, which is the minimax rate up to the logarithmic factor. The result adapts: the prior does not need to know $\alpha$. This is the Bayesian counterpart of frequentist results by Schmidt Hieber on sparse deep networks, which also cover compositional functions, where $d$ is replaced by the effective dimension of the constituent pieces.
+
+\section{Deep learning as statistics}
+
+In \citet{bhadra2021merging} we argued that deep learning and statistical learning are merging into a single culture. The deep learner provides flexible representations; statistics provides inference, uncertainty, and principled model choice. A short list of correspondences:
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Deep learning & Statistics \\
+\midrule
+weight decay & Gaussian prior, ridge \\
+dropout & spike and slab prior \\
+early stopping & shrinkage toward initialization \\
+batch normalization & conditional standardization \\
+ensembles & posterior predictive averaging \\
+softmax output & multinomial logit link \\
+cross entropy loss & negative log likelihood \\
+attention & kernel smoothing \\
+mixture of experts & mixture of regressions \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The deep learning tutorial of \citet{ps2023tutorial} develops these ideas for a statistical audience, and our textbook \emph{Bayes, AI and Deep Learning} \citep{psbook2026} treats them at length. Here we emphasize one consequence: whenever a deep learning heuristic works, it is worth asking which prior or likelihood it implements, because the answer usually suggests how to tune it and how to extend it.
+
+\section{Deep learning for prediction in practice}
+
+Our applied work with deep learning began with problems where data are plentiful and the signal is nonlinear: traffic flow prediction \citep{ps2017traffic}, high frequency trading \citep{dixon2019}, and asset pricing \citep{heaton2017,feng2024}. In each case the lesson was the same. A deep architecture with a small number of carefully designed inputs, trained with strong regularization, did better than the benchmarks it was compared with. Chapters~\ref{ch:dpls}, \ref{ch:spatiotemporal} and \ref{ch:finance} describe these applications.
+
+\subsection*{Toward AGI}
+
+The world model of a general agent is in practice a deep network. Reading that network as a hierarchical Bayesian model tells us what prior over environments the agent holds, which by Proposition~\ref{prop:agiregret} governs how quickly it can learn a new one.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item A deep network is a hierarchical model; its training objective is a negative log posterior.
+\item Dropout induces a spike and slab prior; ensembles approximate posterior predictive averaging.
+\item Sparse deep networks with spike and slab priors attain near minimax posterior concentration rates.
+\item Every deep learning heuristic that works implements some prior or likelihood worth identifying.
+\end{itemize}
+
+\section*{Notes and further reading}
+Our Bayesian perspective on deep learning is in \citet{ps2017bayes}, with computational aspects in \citet{ps2020comp} and a tutorial in \citet{ps2023tutorial}. The posterior concentration results are in \citet{polsonrockova2018}. Monte Carlo dropout is due to \citet{gal2016}, and the two cultures argument is developed in \citet{bhadra2021merging}.
+
+\begin{exercises}
+\item Show that a ReLU network with one hidden layer of width $m$ computes a continuous piecewise linear function with at most $m$ breakpoints in one dimension. Construct a network with two hidden layers followed by an affine readout whose number of breakpoints grows quadratically in width.
+\item Derive the dropout identity for linear regression and show that the induced penalty equals ordinary ridge regression when the columns of $X$ have equal norms (such as standardized features).
+\item Show that the GELU activation equals $\E[z\,\mathbb{1}\{z>\epsilon\}]$ for $\epsilon\sim\N(0,1)$.
+\item Train an ensemble as in Figure~\ref{fig:ensemble} and compute the empirical coverage of the 90 percent band on a fresh test set, reporting separately the coverage of the regression function and of noisy responses. Is the band well calibrated? How does coverage change with the subsample fraction?
+\item Explain why early stopping of gradient descent on least squares from zero initialization is approximately ridge regression with penalty proportional to one over the training time.
+\end{exercises}

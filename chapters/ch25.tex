@@ -1,0 +1,68 @@
+\chapter{AlphaGo and the Game of Go}\label{ch:go}
+
+\section{Why Go was hard}
+
+Go is played on a $19\times19$ board. Players alternately place stones, groups of stones with no empty neighboring points (no liberties) are captured, and the player who controls more territory at the end wins, with scoring and the compensation (komi) given to White depending on the ruleset. The rules fit on a page, but the game resisted computers for decades after chess fell. Two facts explain why. The state space is enormous: the number of legal positions is about $2.08\times10^{170}$, against roughly $10^{44}$ for chess (Figure~\ref{fig:statespace}), and the branching factor is around 250 against about 35. More importantly, there was no good evaluation function. In chess, material counts are a strong first approximation to the value of a position; in Go, the value depends on the life and death of groups and on influence that is hard to quantify until the game is nearly over.
+
+\fig{ch25_state_space}{Approximate numbers of legal positions in five games, on a logarithmic scale.}{fig:statespace}
+
+\section{Monte Carlo evaluation}
+
+The breakthrough that preceded deep learning was to evaluate positions by random playouts. From a position, play many games to the end with random legal moves, and use the fraction won as the value. Random games are bad Go, but their average outcome correlates with who is ahead, and the method needs no human knowledge. Figure~\ref{fig:ownership} shows the result of 150 random playouts on an empty $9\times9$ board under simple rules: the average ownership of each point, positive for Black. Even from random play a structure emerges, probably reflecting the first move advantage and the edges of the board.
+
+\figw{ch25_go_ownership}{Average ownership of each point of a $9\times9$ Go board over 150 random playouts with a rule that forbids filling one's own eyes.}{fig:ownership}{0.8}
+
+\citet{coulom2006} and \citet{kocsis2006} combined Monte Carlo evaluation with a tree search that allocates more playouts to promising moves. Kocsis and Szepesvári's UCT algorithm applies the UCB1 bandit rule at every node of the tree:
+\begin{equation}
+a = \argmax_a\Big\{\bar X_a + c\sqrt{\frac{\log N}{N_a}}\Big\},
+\end{equation}
+where $\bar X_a$ is the average outcome of playouts through action $a$, scored for the player to move, $N_a$ its visit count, $N$ the parent's count and $c>0$ an exploration constant; unvisited actions are tried first. Monte Carlo tree search, with UCT\index{UCT} as its core, brought computer Go to strong amateur level by 2012.
+
+\section{Bandits: the engine inside tree search}
+
+The multi armed bandit\index{multi armed bandit} is the simplest problem that combines learning and acting. There are $K$ arms with unknown mean rewards $\mu_k$; at each round we pull one arm and observe its reward; the goal is to minimize regret\index{regret}, $R_T = T\mu^\star - \sum_{t=1}^T\mu_{a_t}$, where $a_t$ is the arm pulled at round $t$ and $\mu^\star=\max_k\mu_k$. \citet{lai1985} showed that any consistent policy has expected regret at least logarithmic in $T$, and \citet{auer2002} showed that UCB1\index{UCB1} achieves logarithmic expected regret for rewards in $[0,1]$ with an index computed from the empirical means and the counts alone (in the simulations below, $\bar X_a+\sqrt{2\log t/N_a}$ with $t$ the round).
+
+Figure~\ref{fig:bandits} compares four policies on ten Bernoulli arms with means spaced between 0.2 and 0.7, averaged over 20 runs of 5000 rounds. Greedy play locks onto an arm early and accumulates linear regret\index{regret} when it is wrong, about 354 after 5000 rounds. Epsilon greedy explores forever at a fixed rate and its regret also grows linearly, reaching about 210. UCB1\index{UCB1} explores in proportion to uncertainty and is guaranteed logarithmic regret in the long run, but with ten close arms it spends this whole horizon exploring and ends at about 353, no better than greedy. Thompson sampling\index{Thompson sampling}, the Bayesian policy that pulls each arm with the posterior probability that it is best, does far better than all three, with regret of about 82. Figure~\ref{fig:logregret} shows UCB1's regret on a logarithmic time axis; with neighboring arms only about 0.056 apart, the logarithmic regime has not yet been reached at 5000 rounds, and the curve is still bending upward. The asymptotic theory describes what happens after each suboptimal arm has been tried enough to be distinguished, which for close arms takes a long time.
+
+\fig{ch25_bandits}{Cumulative regret of four bandit policies on ten Bernoulli arms.}{fig:bandits}
+
+\fig{ch25_logregret}{UCB1 regret on a logarithmic time axis, with a $c\log t$ curve for reference.}{fig:logregret}
+
+Thompson sampling\index{Thompson sampling} deserves emphasis because it is the Bayesian answer. With independent uniform Beta$(1,1)$ priors on the arms' success probabilities, sample $\tilde\mu_k\sim\text{Beta}(1+S_k,1+N_k-S_k)$ for each arm, where $N_k$ is the number of pulls of arm $k$ and $S_k$ its number of successes, and pull the arm with the largest sample. The rule needs no tuning constant, matches the Lai Robbins lower bound asymptotically for Bernoulli arms \citep{kaufmann2012}, and extends naturally to structured problems through posterior sampling. In tree search, the analogue samples a value for each child from its posterior and descends to the child with the largest sample.
+
+\section{AlphaGo}
+
+AlphaGo\index{AlphaGo} \citep{silver2016} combined MCTS with two deep networks. A policy network trained by supervised learning on 30 million positions from expert games supplied the move priors for the search. A copy of it, improved by reinforcement learning through self play\index{self play}, generated the games on which a value network was trained to predict the outcome, and the value network evaluated positions. Leaf evaluation mixed the value network with fast rollouts. In March 2016 AlphaGo defeated Lee Sedol, one of the strongest players of the previous decade, four games to one. Its 37th move in the second game, a shoulder hit on the fifth line that professionals initially judged a mistake, became a symbol of machine creativity: a move with low prior probability under human play that turned out to be excellent.
+
+\section{AlphaGo Zero and AlphaZero}
+
+AlphaGo\index{AlphaGo} Zero \citep{silver2017} removed the human data. A single network with policy and value heads was trained from random initialization purely by self play\index{self play}, with MCTS providing the policy targets and game outcomes the value targets, as described in Chapter~\ref{ch:alphazero}. It dispensed with rollouts entirely. After three days of training it defeated the version that had beaten Lee Sedol by 100 games to 0, and a separate, longer run with a larger network produced a far stronger player. AlphaZero\index{AlphaZero} then applied the same algorithm, with minimal changes, to chess and shogi.
+
+Three design choices made self play\index{self play} work. The network is trained on search outputs rather than on its own raw policy, so each generation learns from a stronger teacher. Dirichlet noise is added to the root prior during self play to ensure exploration of moves the network currently dismisses. And the search uses many simulations per move, so the targets are substantially better than the network that produced them.
+
+\section{What Go teaches about AI}
+
+Go illustrates three themes of this book. First, search and learning are complementary: learning supplies the prior, search supplies the posterior, and the loop between them improves both. Second, bandit ideas are at the core of the search, which applies an upper confidence rule at every node; Thompson sampling\index{Thompson sampling} is the Bayesian alternative to that rule. Third, AI can extend human knowledge, not only match it. After AlphaGo\index{AlphaGo}, professional Go players changed their opening repertoires, adopting early invasions and contact plays that had been considered dubious for decades.
+
+\subsection*{Toward AGI}
+
+Go was once thought to need intuition that machines could not have. It fell to the same recipe as chess once the evaluation was learned, which is consistent with the view that intuition is a learned value function and that the recipe is general.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Go resisted computers because of its branching factor and lack of an evaluation function.
+\item Monte Carlo playouts and UCT made progress without human knowledge.
+\item Bandits are the engine of tree search; Thompson sampling is the Bayesian bandit policy.
+\item AlphaGo Zero showed that self play alone reaches superhuman play.
+\end{itemize}
+
+\section*{Notes and further reading}
+UCT is \citet{kocsis2006}, Monte Carlo tree search \citet{coulom2006}, UCB1 \citet{auer2002}, and the regret lower bound \citet{lai1985}. AlphaGo is \citet{silver2016} and AlphaGo Zero \citet{silver2017}.
+
+\begin{exercises}
+\item Consider two Bernoulli arms with means $0<\mu_2<\mu_1<1$ and the greedy policy that pulls each arm once and then always pulls the arm with the larger empirical mean. Show that with positive probability it pulls the inferior arm forever, and hence that its expected regret grows linearly in $T$.
+\item Implement Thompson sampling with Beta priors and compare its regret with UCB1 on arms whose means are drawn from a Beta$(2,2)$ distribution.
+\item Show that the UCB1 index is an upper confidence bound derived from Hoeffding's inequality at a fixed number of pulls.
+\item Implement UCT with random playouts for $5\times5$ Go and play it against a random player under a fixed ruleset, alternating colors, over 100 test games per playout budget. How many playouts per move are needed to win nine games out of ten?
+\item Estimate the number of legal positions on a $3\times3$ Go board by Monte Carlo, sampling uniformly from the $3^9$ board colorings and counting a coloring as legal when every stone group has a liberty, and compare with the exact value 12675.
+\end{exercises}

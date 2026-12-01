@@ -1,0 +1,607 @@
+{
+ "edition": "1",
+ "pdf": {
+  "bytes": 7924435,
+  "file": "pdf/agi_book.pdf",
+  "pages": 551,
+  "parts": [
+   {
+    "first_page": "i",
+    "key": "",
+    "last_page": "xxii",
+    "pages": 22,
+    "title": "Front matter"
+   },
+   {
+    "first_page": "2",
+    "key": "1",
+    "last_page": "10",
+    "pages": 9,
+    "title": "Chapter 1. What Is Artificial Intelligence?"
+   },
+   {
+    "first_page": "11",
+    "key": "2",
+    "last_page": "19",
+    "pages": 9,
+    "title": "Chapter 2. From AI to AGI"
+   },
+   {
+    "first_page": "20",
+    "key": "3",
+    "last_page": "27",
+    "pages": 8,
+    "title": "Chapter 3. Bayes: The Engine of Learning"
+   },
+   {
+    "first_page": "28",
+    "key": "4",
+    "last_page": "35",
+    "pages": 8,
+    "title": "Chapter 4. Representing Functions: Kolmogorov and Arnold"
+   },
+   {
+    "first_page": "36",
+    "key": "5",
+    "last_page": "43",
+    "pages": 8,
+    "title": "Chapter 5. Deep Learning: A Bayesian Perspective"
+   },
+   {
+    "first_page": "44",
+    "key": "6",
+    "last_page": "54",
+    "pages": 11,
+    "title": "Chapter 6. Regularization: From Tikhonov to the Horseshoe"
+   },
+   {
+    "first_page": "55",
+    "key": "7",
+    "last_page": "62",
+    "pages": 8,
+    "title": "Chapter 7. Gaussian Processes and Kernel Methods"
+   },
+   {
+    "first_page": "64",
+    "key": "8",
+    "last_page": "71",
+    "pages": 8,
+    "title": "Chapter 8. Proximal Algorithms"
+   },
+   {
+    "first_page": "72",
+    "key": "9",
+    "last_page": "81",
+    "pages": 10,
+    "title": "Chapter 9. Data Augmentation and Pólya Gamma Variables"
+   },
+   {
+    "first_page": "82",
+    "key": "10",
+    "last_page": "90",
+    "pages": 9,
+    "title": "Chapter 10. Fast Compute: Scale Mixture EM"
+   },
+   {
+    "first_page": "91",
+    "key": "11",
+    "last_page": "97",
+    "pages": 7,
+    "title": "Chapter 11. Optimization by Simulation"
+   },
+   {
+    "first_page": "98",
+    "key": "12",
+    "last_page": "104",
+    "pages": 7,
+    "title": "Chapter 12. Stochastic Gradients and Langevin Dynamics"
+   },
+   {
+    "first_page": "105",
+    "key": "13",
+    "last_page": "110",
+    "pages": 6,
+    "title": "Chapter 13. Variational Inference"
+   },
+   {
+    "first_page": "111",
+    "key": "14",
+    "last_page": "118",
+    "pages": 8,
+    "title": "Chapter 14. Vertical Likelihood, Counting and Random Polynomial Time"
+   },
+   {
+    "first_page": "119",
+    "key": "15",
+    "last_page": "126",
+    "pages": 8,
+    "title": "Chapter 15. Particle Learning and Sequential Inference"
+   },
+   {
+    "first_page": "127",
+    "key": "16",
+    "last_page": "131",
+    "pages": 5,
+    "title": "Chapter 16. Bayesian Optimization"
+   },
+   {
+    "first_page": "133",
+    "key": "17",
+    "last_page": "142",
+    "pages": 10,
+    "title": "Chapter 17. Generative Bayesian Computation"
+   },
+   {
+    "first_page": "143",
+    "key": "18",
+    "last_page": "159",
+    "pages": 17,
+    "title": "Chapter 18. Adversarial Networks and Their GBC Equivalents"
+   },
+   {
+    "first_page": "160",
+    "key": "19",
+    "last_page": "165",
+    "pages": 6,
+    "title": "Chapter 19. Diffusion Models and Score Matching"
+   },
+   {
+    "first_page": "166",
+    "key": "20",
+    "last_page": "171",
+    "pages": 6,
+    "title": "Chapter 20. Independent Components and Latent Sources"
+   },
+   {
+    "first_page": "172",
+    "key": "21",
+    "last_page": "177",
+    "pages": 6,
+    "title": "Chapter 21. Generative Bayes for Maximum Expected Utility"
+   },
+   {
+    "first_page": "178",
+    "key": "22",
+    "last_page": "183",
+    "pages": 6,
+    "title": "Chapter 22. The Weighted Bayesian Bootstrap"
+   },
+   {
+    "first_page": "184",
+    "key": "23",
+    "last_page": "190",
+    "pages": 7,
+    "title": "Chapter 23. Double Descent from a Bayesian Viewpoint"
+   },
+   {
+    "first_page": "192",
+    "key": "24",
+    "last_page": "199",
+    "pages": 8,
+    "title": "Chapter 24. Kolmogorov GAM Networks Are All You Need"
+   },
+   {
+    "first_page": "200",
+    "key": "25",
+    "last_page": "209",
+    "pages": 10,
+    "title": "Chapter 25. Transformers as Kernel Smoothers"
+   },
+   {
+    "first_page": "210",
+    "key": "26",
+    "last_page": "214",
+    "pages": 5,
+    "title": "Chapter 26. Associative Memory and Hopfield Networks"
+   },
+   {
+    "first_page": "215",
+    "key": "27",
+    "last_page": "220",
+    "pages": 6,
+    "title": "Chapter 27. Recurrent Networks and State Space Models"
+   },
+   {
+    "first_page": "221",
+    "key": "28",
+    "last_page": "226",
+    "pages": 6,
+    "title": "Chapter 28. Language Models"
+   },
+   {
+    "first_page": "227",
+    "key": "29",
+    "last_page": "232",
+    "pages": 6,
+    "title": "Chapter 29. Prior Fitted Networks and Amortized Bayes"
+   },
+   {
+    "first_page": "233",
+    "key": "30",
+    "last_page": "240",
+    "pages": 8,
+    "title": "Chapter 30. Mixture of Experts Architectures"
+   },
+   {
+    "first_page": "241",
+    "key": "31",
+    "last_page": "247",
+    "pages": 7,
+    "title": "Chapter 31. Graph Neural Networks and Graph Transformers"
+   },
+   {
+    "first_page": "248",
+    "key": "32",
+    "last_page": "251",
+    "pages": 4,
+    "title": "Chapter 32. Deep Partial Least Squares and Factor Models"
+   },
+   {
+    "first_page": "252",
+    "key": "33",
+    "last_page": "256",
+    "pages": 5,
+    "title": "Chapter 33. Spatiotemporal Deep Learning"
+   },
+   {
+    "first_page": "257",
+    "key": "34",
+    "last_page": "261",
+    "pages": 5,
+    "title": "Chapter 34. Interpretability: ICE Curves and Shapley Values"
+   },
+   {
+    "first_page": "263",
+    "key": "35",
+    "last_page": "268",
+    "pages": 6,
+    "title": "Chapter 35. Dynamic Programming and Q Learning"
+   },
+   {
+    "first_page": "269",
+    "key": "36",
+    "last_page": "281",
+    "pages": 13,
+    "title": "Chapter 36. Reinforcement Learning and the Bellman Equation"
+   },
+   {
+    "first_page": "282",
+    "key": "37",
+    "last_page": "289",
+    "pages": 8,
+    "title": "Chapter 37. AlphaZero and the Game of Chess"
+   },
+   {
+    "first_page": "290",
+    "key": "38",
+    "last_page": "295",
+    "pages": 6,
+    "title": "Chapter 38. AlphaGo and the Game of Go"
+   },
+   {
+    "first_page": "296",
+    "key": "39",
+    "last_page": "300",
+    "pages": 5,
+    "title": "Chapter 39. Self Play: A Worked Example"
+   },
+   {
+    "first_page": "301",
+    "key": "40",
+    "last_page": "305",
+    "pages": 5,
+    "title": "Chapter 40. Perfect Play: Endgame Tablebases"
+   },
+   {
+    "first_page": "306",
+    "key": "41",
+    "last_page": "311",
+    "pages": 6,
+    "title": "Chapter 41. Learning from Human Preferences"
+   },
+   {
+    "first_page": "312",
+    "key": "42",
+    "last_page": "330",
+    "pages": 19,
+    "title": "Chapter 42. Human Feedback, Verifiable Rewards and Verification"
+   },
+   {
+    "first_page": "331",
+    "key": "43",
+    "last_page": "339",
+    "pages": 9,
+    "title": "Chapter 43. Recursive Self Improvement"
+   },
+   {
+    "first_page": "341",
+    "key": "44",
+    "last_page": "345",
+    "pages": 5,
+    "title": "Chapter 44. AI in Finance"
+   },
+   {
+    "first_page": "346",
+    "key": "45",
+    "last_page": "350",
+    "pages": 5,
+    "title": "Chapter 45. Deep Learning for Options and Volatility"
+   },
+   {
+    "first_page": "351",
+    "key": "46",
+    "last_page": "355",
+    "pages": 5,
+    "title": "Chapter 46. AI for Science"
+   },
+   {
+    "first_page": "356",
+    "key": "47",
+    "last_page": "371",
+    "pages": 16,
+    "title": "Chapter 47. The Artificial General Engineer"
+   },
+   {
+    "first_page": "372",
+    "key": "48",
+    "last_page": "376",
+    "pages": 5,
+    "title": "Chapter 48. Causal Inference and AI"
+   },
+   {
+    "first_page": "377",
+    "key": "49",
+    "last_page": "381",
+    "pages": 5,
+    "title": "Chapter 49. Inference with Predictions: PPI and Conformal Methods"
+   },
+   {
+    "first_page": "382",
+    "key": "50",
+    "last_page": "386",
+    "pages": 5,
+    "title": "Chapter 50. Evidence, E Values and Sequential Testing"
+   },
+   {
+    "first_page": "387",
+    "key": "51",
+    "last_page": "391",
+    "pages": 5,
+    "title": "Chapter 51. AI Assisted Research and Digital Twins"
+   },
+   {
+    "first_page": "392",
+    "key": "52",
+    "last_page": "395",
+    "pages": 4,
+    "title": "Chapter 52. Open Problems"
+   },
+   {
+    "first_page": "397",
+    "key": "A",
+    "last_page": "401",
+    "pages": 5,
+    "title": "Appendix A. Mathematical Background"
+   },
+   {
+    "first_page": "402",
+    "key": "B",
+    "last_page": "408",
+    "pages": 7,
+    "title": "Appendix B. Hints and Solutions to Selected Exercises"
+   },
+   {
+    "first_page": "409",
+    "key": "C",
+    "last_page": "411",
+    "pages": 3,
+    "title": "Appendix C. A Guide to the Research"
+   },
+   {
+    "first_page": "412",
+    "key": "D",
+    "last_page": "418",
+    "pages": 7,
+    "title": "Appendix D. Glossary"
+   },
+   {
+    "first_page": "419",
+    "key": "",
+    "last_page": "432",
+    "pages": 14,
+    "title": "References"
+   },
+   {
+    "first_page": "433",
+    "key": "",
+    "last_page": "507",
+    "pages": 75,
+    "title": "Appendix: Python Code for the Figures"
+   },
+   {
+    "first_page": "508",
+    "key": "",
+    "last_page": "522",
+    "pages": 15,
+    "title": "List of Figures"
+   },
+   {
+    "first_page": "523",
+    "key": "",
+    "last_page": "523",
+    "pages": 1,
+    "title": "List of Tables"
+   },
+   {
+    "first_page": "524",
+    "key": "",
+    "last_page": "525",
+    "pages": 2,
+    "title": "List of Algorithms"
+   },
+   {
+    "first_page": "526",
+    "key": "",
+    "last_page": "529",
+    "pages": 4,
+    "title": "Index"
+   }
+  ],
+  "sha256": "7cdfe44473ef51c4f9bd6e34d96881ebdb090a167cbfc86c5bece2601ddcb3ce"
+ },
+ "results": {
+  "best_of_k_candidates": {
+   "environment": "proposition",
+   "file": "chapters/chverify.tex",
+   "fingerprint": "67240a6aa946",
+   "label": "prop:verbestk",
+   "number": "42.5",
+   "page": "320",
+   "printed": "Proposition 42.5",
+   "verified_fingerprint": "67240a6aa946",
+   "verified_on": "2026-12-01"
+  },
+  "check_loss_identifies_posterior_quantile_generator": {
+   "environment": "proposition",
+   "file": "chapters/x/gbc.tex",
+   "fingerprint": "e45113b78608",
+   "label": "prop:gbcloss",
+   "number": "17.2",
+   "page": "137",
+   "printed": "Proposition 17.2",
+   "verified_fingerprint": "e45113b78608",
+   "verified_on": "2026-12-01"
+  },
+  "checks_turn_exponential_work_into_linear_work": {
+   "environment": "proposition",
+   "file": "chapters/chverify.tex",
+   "fingerprint": "bd9261863487",
+   "label": "prop:verhorizon",
+   "number": "42.6",
+   "page": "321",
+   "printed": "Proposition 42.6",
+   "verified_fingerprint": "bd9261863487",
+   "verified_on": "2026-12-01"
+  },
+  "gain_from_one_generation": {
+   "environment": "proposition",
+   "file": "chapters/chrsi.tex",
+   "fingerprint": "bef926a2b292",
+   "label": "prop:rsigain",
+   "number": "43.4",
+   "page": "335",
+   "printed": "Proposition 43.4",
+   "verified_fingerprint": "bef926a2b292",
+   "verified_on": "2026-12-01"
+  },
+  "horseshoe_density_bounds": {
+   "environment": "theorem",
+   "file": "chapters/x/hs.tex",
+   "fingerprint": "d1381fa59dc4",
+   "label": "thm:hsbounds",
+   "number": "6.1",
+   "page": "47",
+   "printed": "Theorem 6.1",
+   "verified_fingerprint": "d1381fa59dc4",
+   "verified_on": "2026-12-01"
+  },
+  "horseshoe_tail_robustness": {
+   "environment": "proposition",
+   "file": "chapters/x/hs.tex",
+   "fingerprint": "8c7c6096512e",
+   "label": "prop:hstail",
+   "number": "6.2",
+   "page": "49",
+   "printed": "Proposition 6.2",
+   "verified_fingerprint": "8c7c6096512e",
+   "verified_on": "2026-12-01"
+  },
+  "learning_from_a_noisy_verifier": {
+   "environment": "proposition",
+   "file": "chapters/chverify.tex",
+   "fingerprint": "e94650bd0527",
+   "label": "prop:verhv",
+   "number": "42.2",
+   "page": "316",
+   "printed": "Proposition 42.2",
+   "verified_fingerprint": "e94650bd0527",
+   "verified_on": "2026-12-01"
+  },
+  "optimizing_a_biased_reward": {
+   "environment": "proposition",
+   "file": "chapters/chverify.tex",
+   "fingerprint": "8a7b64faee30",
+   "label": "prop:verbias",
+   "number": "42.1",
+   "page": "312",
+   "printed": "Proposition 42.1",
+   "verified_fingerprint": "8a7b64faee30",
+   "verified_on": "2026-12-01"
+  },
+  "particle_learning_exact_resample_propagate": {
+   "environment": "proposition",
+   "file": "chapters/x/pl.tex",
+   "fingerprint": "b17c03027e0d",
+   "label": "prop:plexact",
+   "number": "15.1",
+   "page": "122",
+   "printed": "Proposition 15.1",
+   "verified_fingerprint": "b17c03027e0d",
+   "verified_on": "2026-12-01"
+  },
+  "polya_gamma_identity": {
+   "environment": "theorem",
+   "file": "chapters/x/pg.tex",
+   "fingerprint": "b4477e76ef50",
+   "label": "thm:pgid",
+   "number": "9.3",
+   "page": "75",
+   "printed": "Theorem 9.3",
+   "verified_fingerprint": "b4477e76ef50",
+   "verified_on": "2026-12-01"
+  },
+  "polya_gamma_laplace_transform": {
+   "environment": "theorem",
+   "file": "chapters/x/pg.tex",
+   "fingerprint": "18cacf1f35fd",
+   "label": "thm:pglaplace",
+   "number": "9.2",
+   "page": "75",
+   "printed": "Theorem 9.2",
+   "verified_fingerprint": "18cacf1f35fd",
+   "verified_on": "2026-12-01"
+  },
+  "smem_monotone_descent": {
+   "environment": "proposition",
+   "file": "chapters/x/smem.tex",
+   "fingerprint": "d7d6d8b082eb",
+   "label": "prop:smem",
+   "number": "10.2",
+   "page": "84",
+   "printed": "Proposition 10.2",
+   "verified_fingerprint": "d7d6d8b082eb",
+   "verified_on": "2026-12-01"
+  },
+  "vertical_representation": {
+   "environment": "proposition",
+   "file": "chapters/x/vert.tex",
+   "fingerprint": "1a8eee74c08f",
+   "label": "prop:vertical",
+   "number": "14.1",
+   "page": "112",
+   "printed": "Proposition 14.1",
+   "verified_fingerprint": "1a8eee74c08f",
+   "verified_on": "2026-12-01"
+  }
+ },
+ "updated": "2026-12-01",
+ "zenodo": {
+  "draft": {
+   "doi": "10.5281/zenodo.24721640",
+   "html": "https://zenodo.org/deposit/24721640",
+   "id": 24721640,
+   "reserved_on": "2026-12-01",
+   "version": "1.0.0"
+  }
+ }
+}

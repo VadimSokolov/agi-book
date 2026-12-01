@@ -1,0 +1,19 @@
+amdahl_0.5 1.98 2
+amdahl_0.9 9.174 10
+amdahl_0.99 50.25 100
+blowup_time 4
+pi_rounds 4
+pi_err 4.26 0.443 0.03057 1.066e-14
+vi_sweeps_to_1e-6 325
+gain_exact_naive2_bayes2 0.1978 -0.03176 0.02961
+naive_zero_crossing 1.66
+accept_rate_naive2_bayes2 0.4115 0.1318
+traj_end_exact_bayes_naive 39.41 5.973 -6.131
+collapse_100gen_n20_n100_fresh 0.005013 0.363 0.8697
+collapse_300_fresh 0.8739
+collapse_theory_100 0.005921 0.366
+panel_0.6_m5_m15 0.3174 0.2131
+panel_0.7_m5_m15 0.1631 0.05001
+panel_0.8_m5_m15 0.05792 0.00424
+hv_steps_to_90 484 973 2395
+hv_final 0.9984 0.9967 0.9907

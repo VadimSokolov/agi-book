@@ -1,0 +1,24 @@
+\subsection{The optimal ridge penalty is the Bayes rule}
+
+The claim that regularization removes the peak can be made exact.
+
+\begin{proposition}\label{prop:optridge}
+Suppose $X$ is fixed and $y=X\beta+\epsilon$ with $\epsilon\sim\N(0,\sigma^2I_n)$ and $\beta\sim\N(0,(r^2/p)I_p)$ independent. Then the posterior mean is the ridge estimator $\hat\beta_\lambda=(X^\top X+\lambda I)^{-1}X^\top y$ with $\lambda^\star=\sigma^2p/r^2$, and among all estimators, in particular among all ridge estimators, it minimizes the Bayes risk $\E\|\hat\beta-\beta\|^2$ for every design $X$ and every aspect ratio $p/n$.
+\end{proposition}
+
+\begin{proof}
+The posterior is Gaussian with precision $X^\top X/\sigma^2+(p/r^2)I$ and mean $(X^\top X+(\sigma^2p/r^2)I)^{-1}X^\top y$. The posterior mean minimizes posterior expected squared error for every $y$, hence the Bayes risk.
+\end{proof}
+
+\begin{proposition}\label{prop:lsvar}
+For $p<n-1$, rows of $X$ independent $\N(0,I_p)$, and $y=X\beta+\epsilon$ with $\epsilon\sim\N(0,\sigma^2I_n)$ independent of $X$, least squares has $\E\|\hat\beta-\beta\|^2=\sigma^2p/(n-p-1)$, which tends to $\sigma^2\gamma/(1-\gamma)$ when $p/n\to\gamma<1$.
+\end{proposition}
+
+\begin{proof}
+Given $X$, $\hat\beta-\beta\sim\N(0,\sigma^2(X^\top X)^{-1})$, so the risk is $\sigma^2\,\E\tr\big((X^\top X)^{-1}\big)$. The matrix $(X^\top X)^{-1}$ has an inverse Wishart distribution with mean $I_p/(n-p-1)$.
+\end{proof}
+
+Proposition~\ref{prop:lsvar} is the first branch of \eqref{eq:ddrisk} and shows the divergence at $\gamma=1$ directly: the smallest eigenvalue of $X^\top X/n$ approaches zero, and at $p=n-1$ the expected trace of $(X^\top X)^{-1}$ is already infinite. Proposition~\ref{prop:optridge} says that the Bayesian never sees this divergence, because the prior precision bounds the eigenvalues away from zero. Figure~\ref{fig:optridge} confirms the location of the optimum by simulation with $n=100$, $\sigma^2=1$, $r^2=4$ and three values of $p$, namely $p=50, 100, 400$. In each case the empirical minimum of the risk curve over a grid of 40 penalties (dot) falls close to the theoretical value $\sigma^2p/r^2$ (dotted line), namely 12.5, 25 and 100. At $p=100$, the interpolation threshold, the risk at small penalties is more than an order of magnitude above the optimum; at $p=400$ the curve is almost flat to the left, so the minimum norm solution is nearly as good as the Bayes rule, although both have large risk because $100$ observations cannot identify $400$ coefficients.
+
+\fig{ch16_optimal_ridge}{Excess risk of ridge regression as a function of the penalty for three model sizes with $n=100$. Dots mark the empirical minima and dotted lines the Bayes optimal penalty $\sigma^2p/r^2$.}{fig:optridge}
+

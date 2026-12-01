@@ -1,0 +1,66 @@
+\chapter{Independent Components and Latent Sources}\label{ch:ica}
+
+\section{The cocktail party problem}
+
+Several people talk at once in a room with several microphones. Each microphone records a different mixture of the voices. Can we recover the individual voices from the mixtures alone, without knowing how they were mixed? Independent component analysis (ICA) says yes, provided the sources are statistically independent and at most one of them is Gaussian. The model is
+\begin{equation}
+x_t = A s_t, \qquad s_t = (s_{1t},\dots,s_{kt})^\top,
+\end{equation}
+where $A$ is an invertible matrix, the components of $s_t$ are independent, and the goal is an unmixing matrix $W$ that recovers $A^{-1}$ up to row permutation and nonzero scaling, so that $Wx_t$ recovers the sources up to order and scale. ICA is the simplest example of a generative model with latent sources, and it connects the scale mixture\index{scale mixture} priors of Chapter~\ref{ch:regularization} to the feature extraction performed by deep networks.
+
+\section{Why non Gaussianity identifies the sources}
+
+If the sources were standard Gaussian, any rotation of them would also be independent Gaussian, and the mixing matrix would be identified only up to a rotation. Non Gaussianity breaks the rotational symmetry. In the spirit of the central limit theorem, mixtures of independent variables tend to be closer to Gaussian than the variables themselves, and for whitened data the source directions are local maxima of a non Gaussianity measure such as absolute excess kurtosis. FastICA \citep{hyvarinen1999} centers and whitens the data to $z$, with zero mean and identity covariance, and then iterates a fixed point rule that maximizes an approximation to negentropy,
+\begin{equation}
+w \leftarrow \E\big[z\,g(w^\top z)\big] - \E\big[g'(w^\top z)\big]\,w, \qquad g(u)=\tanh u,
+\end{equation}
+followed by orthogonalization. Figure~\ref{fig:ica} mixes a square wave, a cubed sinusoid and Laplace noise with an unknown matrix, using $T=2000$ observations, and recovers all three from the mixtures. Figure~\ref{fig:icaconv} shows the characteristic fast convergence of the fixed point iteration, which is an approximate Newton method in disguise.
+
+\fig{chica_signals}{Three sources, their mixtures, and the components recovered by FastICA (matched in order and sign).}{fig:ica}
+
+\figw{chica_conv}{Convergence of the FastICA fixed point iterations. The plotted criterion is the largest change in a row direction of $W$, up to sign, at each iteration.}{fig:icaconv}{0.9}
+
+Figure~\ref{fig:icascatter} shows the geometry: the mixtures are a sheared and rotated version of the source distribution, and after unmixing the components are aligned with the axes.
+
+\fig{chica_scatter}{Scatter plots of two mixtures and of two recovered components. Both panels are two dimensional projections of the three dimensional data.}{fig:icascatter}
+
+\section{The Bayesian formulation}
+
+The likelihood of ICA with source densities $p_j$ is
+\begin{equation}
+p(x\mid W) = |\det W|\prod_jp_j(w_j^\top x),
+\end{equation}
+where $w_j^\top$ is the $j$th row of $W$, and maximum likelihood with super Gaussian source densities such as the logistic or Laplace (Figure~\ref{fig:icapriors}) gives the infomax algorithm. In \citet{dattapolson2024ice} we developed a fully Bayesian treatment in which super Gaussian source priors such as the Laplace and logistic are represented as normal scale mixtures\index{scale mixture}. MacKay's original ICA model and its extensions turn out to admit Pólya Gamma\index{Pólya Gamma} data augmentation (Chapter~\ref{ch:augmentation}). Conditional on the latent scales the model is Gaussian, so EM gives point estimates by alternating between the expected precisions and a weighted quadratic objective for $W$ that keeps the $\log|\det W|$ term, and MCMC gives the full posterior of the unmixing matrix. Horseshoe\index{horseshoe} type priors on the sources allow some components to be sparse and others dense, and the scale mixture view unifies existing algorithms and suggests new ones.
+
+\fig{chica_priors}{Super Gaussian source densities with unit variance on a log scale. All are scale mixtures of normals; the Gaussian is the one case that cannot be identified.}{fig:icapriors}
+
+\section{Deep and nonlinear ICA}
+
+In nonlinear ICA the observations are a nonlinear function of independent sources, $x=f(s)$. Without further assumptions the problem is not identifiable, since there are infinitely many nonlinear transformations that produce independent outputs. Identifiability, up to permutation and componentwise invertible transformations, is restored when the sources are conditionally independent given an auxiliary variable, such as time or a class label, that modulates their distributions sufficiently, which is the basis of modern identifiable representation learning. Normalizing flows, which are invertible deep networks with tractable Jacobians, are nonlinear ICA models when the base distribution has independent coordinates, such as a standard Gaussian, and fitting them by maximum likelihood generalizes the infomax principle. The scale mixture\index{scale mixture} representation extends to such flows, which is the direction of the deep part of our Bayesian deep ICA program.
+
+\section{Sources in AI}
+
+The idea that observations are mixtures of a small number of independent latent causes runs through AI. Sparse coding of images recovers edge detectors similar to those in the visual cortex. Factor models in finance (Chapter~\ref{ch:dpls}) summarize correlated returns by a few latent factors. Sparse autoencoders applied to the activations of large language models\index{language model} aim to recover interpretable features from superposed representations, a close relative of sparse coding and overcomplete ICA at very high dimension. In each case the statistical lesson is the same: independence plus non Gaussianity identifies sources that correlation alone cannot.
+
+\subsection*{Toward AGI}
+
+A world model is useful to the extent that it finds the independent causes behind what is observed. Separating latent sources is the simplest version of that problem and a reminder that identification, and not only prediction, is part of understanding an environment.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Independence plus non Gaussianity identifies latent sources up to order and scale.
+\item FastICA maximizes non Gaussianity by a fast fixed point iteration.
+\item Common super Gaussian source priors are normal scale mixtures, giving EM and MCMC algorithms.
+\item Normalizing flows are nonlinear ICA models.
+\end{itemize}
+
+\section*{Notes and further reading}
+FastICA is \citet{hyvarinen1999}; our Bayesian treatment is \citet{dattapolson2024ice}; scale mixtures\index{scale mixture} go back to \citet{andrews1974}.
+
+\begin{exercises}
+\item Show that if $s$ is standard Gaussian in $\R^k$ then $Qs$ has the same distribution for any orthogonal $Q$, so ICA cannot identify the mixing matrix beyond a rotation.
+\item Derive the FastICA fixed point update as an approximate Newton step, replacing $\E[zz^\top g'(w^\top z)]$ by $\E[g'(w^\top z)]I$, for maximizing $\E[G(w^\top z)]$ subject to $\|w\|=1$, where $G'=g$ (for $g=\tanh$, $G(u)=\log\cosh u$).
+\item Show that the logistic density is a normal scale mixture and identify the mixing distribution.
+\item Implement EM for ICA with Laplace sources using the exponential scale mixture representation.
+\item Fit FastICA to the mixtures in Figure~\ref{fig:ica} on repeated random subsets of one thousand of the observations, and compare the recovery, measured by the correlation between each recovered component and its matched source, with that from all observations.
+\end{exercises}

@@ -1,0 +1,112 @@
+\chapter{Data Augmentation and Pólya Gamma Variables}\label{ch:augmentation}
+
+\section{The augmentation principle}
+
+Many likelihoods that are awkward to work with become simple after adding a latent variable. If $p(y\mid\theta)=\int p(y,\omega\mid\theta)\,d\omega$ and the joint $p(y,\omega\mid\theta)$ is Gaussian in $\theta$ given $\omega$, then under a Gaussian prior a Gibbs sampler\index{Gibbs sampler} alternates between a Gaussian draw of $\theta$ and a draw of $\omega$ from its conditional. The EM algorithm\index{EM algorithm} alternates between computing the conditional expectation of the latent precision ($\E[\omega\mid y,\theta]$, or $\E[\omega^{-1}\mid y,\theta]$ when $\omega$ is a variance as in \eqref{eq:vmm}) and a weighted least squares solve. The latent variable converts a hard problem into a sequence of easy ones. Dempster, Laird and Rubin \citep{dempster1977} built EM on it; Tanner and Wong \citep{tanner1987} called this data augmentation\index{data augmentation}; and much of our work since the 1990s has been about finding augmentations for the models that matter in practice.
+
+\section{Variance mean mixtures}
+
+\citet{polsonscott2013vmm} showed that a wide class of loss functions used in machine learning are variance mean mixtures of normals. A density $p(z)$ is a variance mean mixture if
+\begin{equation}\label{eq:vmm}
+p(z) = \int_0^\infty \phi\big(z;\,\mu+\kappa\omega,\,\omega\big)\,p(\omega)\,d\omega,
+\end{equation}
+where $\phi(\cdot;m,v)$ is the normal density with mean $m$ and variance $v$. When $\kappa=0$ this is a scale mixture\index{scale mixture}. The logistic, hinge and check (quantile) losses all have pseudo likelihood representations of the form $e^{-\text{loss}}$ with a variance mean mixture\index{variance mean mixture} structure (Figure~\ref{fig:losses}). Each yields a conditionally Gaussian model and therefore an EM algorithm\index{EM algorithm} and a Gibbs sampler\index{Gibbs sampler} with no tuning parameters.
+
+\fig{ch07_losses}{Margin based losses. The logistic, hinge and squared losses have variance mean mixture representations and define pseudo likelihoods that are conditionally Gaussian after augmentation; the exponential loss of boosting, shown for comparison, does not.}{fig:losses}
+
+The support vector machine\index{support vector machine} is the most surprising example. \citet{polsonscott2011svm} showed that the hinge loss\index{hinge loss} satisfies
+\begin{equation}
+e^{-2\max(1-z,0)} = \int_0^\infty \frac{1}{\sqrt{2\pi\omega}}\exp\left(-\frac{(1+\omega-z)^2}{2\omega}\right)d\omega,
+\end{equation}
+so the SVM solution is the mode of a pseudo posterior in a model with Gaussian latent structure. This gave a Bayesian SVM with an exact Gibbs sampler\index{Gibbs sampler}, and it gave an EM algorithm\index{EM algorithm} for the SVM in which each step is a weighted least squares problem.
+
+\section{The Pólya Gamma distribution}
+
+For logistic regression\index{logistic regression} the right augmentation is the Pólya Gamma\index{Pólya Gamma} family introduced in \citet{psw2013pg}.
+
+\begin{definition}
+A random variable $\omega$ has a Pólya Gamma\index{Pólya Gamma} distribution with parameters $b>0$ and $c\in\R$, written $\omega\sim\text{PG}(b,c)$, if
+\begin{equation}\label{eq:pgdef}
+\omega \overset{D}{=} \frac{1}{2\pi^2}\sum_{k=1}^\infty \frac{g_k}{(k-1/2)^2 + c^2/(4\pi^2)},
+\end{equation}
+where the $g_k\sim\text{Gamma}(b,1)$ are independent.
+\end{definition}
+
+The key identity is
+\begin{equation}\label{eq:pgid}
+\frac{(e^{\psi})^a}{(1+e^{\psi})^b} = 2^{-b}e^{\kappa\psi}\int_0^\infty e^{-\omega\psi^2/2}\,p(\omega\mid b,0)\,d\omega,
+\end{equation}
+where $\kappa=a-b/2$ and $p(\omega\mid b,0)$ is the PG$(b,0)$ density. The left side is a binomial likelihood with log odds $\psi$. The integrand on the right is Gaussian in $\psi$. Therefore, with $\psi_i=x_i^\top\beta$, conditional on the $\omega_i$ the logistic likelihood is a Gaussian likelihood in $\beta$, and conditional on $\beta$ the $\omega_i$ are independent Pólya Gamma\index{Pólya Gamma} variables with $c=x_i^\top\beta$.
+
+The PG$(1,0)$ density has the alternating series representation
+\begin{equation}
+p(\omega\mid1,0) = \sum_{n=0}^\infty (-1)^n\,\frac{2n+1}{\sqrt{2\pi\omega^3}}\exp\left(-\frac{(2n+1)^2}{8\omega}\right),
+\end{equation}
+and exponential tilting gives $p(\omega\mid b,c)\propto e^{-c^2\omega/2}p(\omega\mid b,0)$. Figure~\ref{fig:pgdensity} compares the series density with a histogram of draws from the truncated sum \eqref{eq:pgdef}; tilting by $c$ shifts mass toward zero. The mean has the closed form $\E[\omega]=\frac{b}{2c}\tanh(c/2)$ (with limit $b/4$ at $c=0$), which reappears in Chapter~\ref{ch:fastcompute} as the weight in an EM algorithm\index{EM algorithm}.
+
+\fig{ch07_pg_density}{Pólya Gamma densities. The alternating series and the truncated sum of gammas (200 terms, 20,000 draws per histogram) agree; tilting by $c$ concentrates the distribution.}{fig:pgdensity}
+
+Exact sampling from PG$(1,c)$ is possible by an accept reject algorithm based on Devroye's method for the Jacobi distribution, with acceptance probability at least $0.9991$ for all $c$ \citep{psw2013pg}. For integer $b$, a PG$(b,c)$ draw is a sum of $b$ independent PG$(1,c)$ draws; for large or noninteger $b$, the methods of \citet{windle2014} are efficient.
+
+\input{chapters/x/pg}
+
+\section{The Gibbs sampler for logistic regression}
+
+For binomial observations $y_i\sim\text{Bin}\big(n_i,(1+e^{-x_i^\top\beta})^{-1}\big)$, $i=1,\dots,n$, with design matrix $X$ (rows $x_i^\top$) and prior $\beta\sim\N(b_0,B_0)$ with $B_0$ positive definite, the sampler is:
+
+\begin{algo}{Pólya Gamma Gibbs sampler for logistic regression}{alg:pg}
+\item Initialize $\beta$.
+\item For each $i$, draw $\omega_i\mid\beta\sim\text{PG}(n_i,\,x_i^\top\beta)$.
+\item Set $\Omega=\operatorname{diag}(\omega_i)$, $\kappa_i=y_i-n_i/2$, and compute $V_\omega=(X^\top\Omega X+B_0^{-1})^{-1}$, $m_\omega=V_\omega(X^\top\kappa+B_0^{-1}b_0)$.
+\item Draw $\beta\mid\omega,y\sim\N(m_\omega,V_\omega)$.
+\item Repeat steps 2 to 4 for the desired number of sweeps and return the draws of $\beta$.
+\end{algo}
+
+There is no Metropolis step and no tuning. Figure~\ref{fig:pgtrace} shows the sampler on 300 simulated observations with three coefficients. The chain reaches the bulk of the posterior within a few iterations, and the autocorrelations in Figure~\ref{fig:pgacf} die out within a few lags. Figure~\ref{fig:pghist} shows the marginal posteriors with the true values marked.
+
+\fig{ch07_pg_trace}{Trace plots of the Pólya Gamma Gibbs sampler for logistic regression. Dotted lines mark the true coefficients.}{fig:pgtrace}
+
+\fig{ch07_pg_hist}{Marginal posterior histograms after burn in, with true values marked.}{fig:pghist}
+
+\fig{ch07_pg_acf}{Autocorrelation of the Pólya Gamma chain. The autocorrelations die out within a few lags.}{fig:pgacf}
+
+\section{Why the augmentation is good}
+
+Augmentation can slow a sampler if the latent variables are strongly dependent on the parameters. The Pólya Gamma\index{Pólya Gamma} scheme works well because it is \emph{uniformly ergodic} under a proper Gaussian prior \citep{choi2013}, and because the conditional precision $V_\omega^{-1}$ tracks the curvature of the log posterior: for binary observations ($n_i=1$) $\E[\omega_i]=\tanh(\psi_i/2)/(2\psi_i)$ is the slope of the chord of the logistic function between $0$ and $\psi_i$, so it equals the Fisher information weight of the logistic log likelihood at an intermediate point, and it is at least the Fisher weight at $\psi_i$ itself. In this sense the augmentation builds an exact Newton like step into a Gibbs sampler\index{Gibbs sampler}.
+
+The same identity applies to any model with a logistic or binomial link: negative binomial regression for counts, multinomial logit through a sequence of binary logits, logistic state space models\index{state space model}, and the softmax layers of neural networks. It has been used for topic models, for Gaussian process\index{Gaussian process} classification, and for Bayesian neural networks with logistic outputs.
+
+\input{chapters/x/pgess}
+
+\section{Augmentation for deep learning}
+
+The softmax output layer of a classifier is a multinomial logit. Conditional on the penultimate layer features $h(x)$, the last layer is a multinomial logistic regression\index{logistic regression}. Given the weights of the other classes, the likelihood for the weights of one class is a binary logistic likelihood with an offset, so Pólya Gamma\index{Pólya Gamma} augmentation gives an exact Gibbs sampler\index{Gibbs sampler} for the last layer weights, one class at a time. This ``Bayesian last layer'' is a practical way to obtain posterior uncertainty, given the frozen features, from a pretrained network: freeze the feature extractor, place a Gaussian or horseshoe\index{horseshoe} prior on the output weights, and sample them exactly. The posterior predictive\index{posterior predictive} class probabilities then reflect uncertainty about the decision boundary in feature space.
+
+Augmentation also explains the success of some deep learning heuristics. The binary cross entropy loss with label smoothing is a logistic likelihood with a fractional label $\tilde y_i$, that is $a=\tilde y_i$ in \eqref{eq:pgid}, so the same Pólya Gamma\index{Pólya Gamma} augmentation applies with the linear term $\kappa_i=\tilde y_i-\tfrac12$ shrunk toward zero. Focal loss reweights examples in a way that resembles an EM step with a modified weight function. In each case writing down the latent variable model clarifies the implicit model.
+
+\section{Beyond Gibbs: EM and variational updates}
+
+The conditional mean of $\omega_i$ given $\beta$ is $\hat\omega_i = n_i\tanh(\psi_i/2)/(2\psi_i)$, equal to $n_i/4$ at $\psi_i=0$. Replacing the draw of $\omega_i$ in Algorithm~\ref{alg:pg} by this mean, and the draw of $\beta$ by its conditional mean $m_\omega$, gives an EM algorithm\index{EM algorithm} for the posterior mode, each step a weighted ridge regression\index{ridge regression}. Evaluating the same mean at $\xi_i=(\E_q[\psi_i^2])^{1/2}$ under a Gaussian approximation $q$ to $\beta$ gives the Jaakkola Jordan variational bound, which is the mean field\index{mean field} variational algorithm for the Pólya Gamma\index{Pólya Gamma} augmented model. Thus one augmentation produces three algorithms: an exact sampler, an optimizer and a variational approximation.
+
+\subsection*{Toward AGI}
+
+Exact Bayesian updating is the ideal of Chapter~\ref{ch:agi}, and it is usually out of reach because posteriors are not conjugate. Augmentation restores conjugacy by adding latent variables. It is one of the few tools that makes the learning half of a general agent exact and not approximate.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Latent variables convert hard likelihoods into conditionally Gaussian ones.
+\item Logistic, hinge and check losses all have variance mean mixture representations.
+\item Pólya Gamma augmentation gives an exact, tuning free Gibbs sampler for logistic models.
+\item One augmentation yields three algorithms: a sampler, an EM optimizer and a variational approximation.
+\end{itemize}
+
+\section*{Notes and further reading}
+Pólya Gamma augmentation is introduced in \citet{psw2013pg}, with sampling methods in \citet{windle2014} and uniform ergodicity proved in \citet{choi2013}. Variance mean mixtures are developed in \citet{polsonscott2013vmm} and the SVM augmentation in \citet{polsonscott2011svm}.
+
+\begin{exercises}
+\item As a reconstruction exercise, without consulting the proofs in this chapter, verify the identity \eqref{eq:pgid} by computing the Laplace transform of the PG$(b,0)$ distribution, $\E[e^{-\omega t}] = \cosh^{-b}(\sqrt{t/2})$.
+\item Show that $\E[\omega]=\frac{b}{2c}\tanh(c/2)$ for $\omega\sim\text{PG}(b,c)$ with $c\ne0$, and that $\E[\omega]/b$ is the slope of the chord between $0$ and $c$ of the logistic function $\sigma(\psi)=(1+e^{-\psi})^{-1}$, the derivative of $\log(1+e^\psi)$. What is its limit as $c\to0$?
+\item Implement Algorithm~\ref{alg:pg} for a negative binomial regression with known dispersion $r$, whose likelihood kernel is $e^{y_i\psi_i}/(1+e^{\psi_i})^{y_i+r}$ with $\psi_i=x_i^\top\beta$, using $b=y_i+r$.
+\item Derive the EM algorithm for the support vector machine from the hinge loss representation and compare its iterates with a standard quadratic programming solver.
+\item Apply a Bayesian last layer with Pólya Gamma sampling to features from a small network trained on a two class problem, and compare the predictive probabilities with those of the network itself away from the data.
+\end{exercises}

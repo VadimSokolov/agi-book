@@ -1,0 +1,85 @@
+\chapter{Kolmogorov GAM Networks Are All You Need}\label{ch:kgam}
+
+\section{The idea}
+
+Chapter~\ref{ch:kolmogorov} described the Kolmogorov superposition\index{Kolmogorov superposition} theorem: every continuous function on the cube is a sum of outer functions of sums of univariate inner functions, and the inner functions do not depend on the target. \citet{spolson2025kgam} turned this into an architecture, the Kolmogorov GAM network\index{Kolmogorov GAM network} or KGAM\index{KGAM}. A KGAM has two stages:
+\begin{enumerate}[itemsep=1pt]
+\item a fixed embedding $z_q(x) = \sum_{p=1}^d \lambda_{qp}\,\psi(x_p+qa)$, $q=0,\dots,Q-1$, with fixed mixing weights $\lambda_{qp}$, a fixed shift $a>0$ and a single smooth inner function $\psi$;
+\item a generalized additive model in the embedded coordinates, $\hat f(x) = \sum_{q} g_q(z_q(x))$, with each $g_q$ a learned univariate function.
+\end{enumerate}
+The embedding is chosen once and for all. Only the outer functions are trained, and since each is a function of one variable, they can be represented by splines and fitted by penalized least squares, a convex problem with a closed form solution. The title of the paper, \emph{Kolmogorov GAM Networks are all you need!}, makes the claim that this architecture is an efficient alternative to the transformer\index{transformer} for encoding look up tables and multivariate functions. This chapter compares KGAMs with ReLU networks and does not test the claim against transformers.
+
+\section{Why a fixed embedding can work}
+
+The embedding must separate points: two inputs that the target distinguishes must map to different values in at least some coordinates $z_q$. Separation alone is easy, since even the coordinates $z_q=x_q$ separate points. What Kolmogorov's construction achieves, with a fractal $\psi$ and only $2d+1$ coordinates, is more: every continuous target becomes a sum of univariate functions of the coordinates. With a smooth $\psi$ this holds only approximately, and more coordinates are needed. The tradeoff is the familiar one between a few complicated features and many simple ones. In practice, a smooth $\psi$ with oscillatory components, combined with mixing weights $\lambda_{qp}$ that differ across $q$, gives an embedding rich enough for smooth targets, and Figure~\ref{fig:psi} shows the inner function used in our examples together with some of its shifts.
+
+\fig{ch17_psi}{The fixed inner function and two of its shifts, $q=2$ and $q=4$. The embedding does not depend on the function to be learned.}{fig:psi}
+
+The additive structure of the outer stage brings two benefits. Each outer function is univariate, so it can be represented by a one dimensional spline with a handful of coefficients, and the number of coefficients grows linearly in $Q$ rather than exponentially in $d$, although the number of coordinates $Q$ needed may itself grow with $d$, as the experiment below shows. And the fit is linear in the spline coefficients, so training is a single linear solve:
+\begin{equation}
+\hat c = (B^\top B + \rho\,\Omega)^{-1}B^\top y,
+\end{equation}
+where $B$ stacks the spline basis evaluated at each embedded coordinate, $\rho>0$ is a smoothing parameter and $\Omega$ is a positive semidefinite penalty matrix, such as a roughness penalty. A pure roughness penalty leaves constants unpenalized, and a constant can be moved from one outer function to another without changing the fit, so the matrix to be inverted is singular unless the outer functions are centered or a small ridge term is added; our examples use $\Omega=I$, a ridge penalty. The objective is a convex quadratic, so there is no learning rate\index{learning rate}, no spurious local optimum, and no stochasticity in training. From the Bayesian side, with Gaussian noise of variance $\sigma^2$ the penalty is a Gaussian prior on the spline coefficients with precision $\rho\,\Omega/\sigma^2$, and when $B^\top B+\rho\,\Omega$ is invertible the posterior over outer functions is available in closed form.
+
+\section{An example}
+
+We approximate $f(x_1,x_2)=\exp(\sin\pi x_1+x_2^2)$ on $[-1,1]^2$ from 1500 noisy samples. The embedding has $Q=15$ coordinates with mixing weights drawn once from a fixed seed, and each outer function is a cubic spline with 14 knots, for 240 trained coefficients. Figure~\ref{fig:kgamfit} shows the target, the fit and the error surface. The root mean squared error on a $70\times70$ test grid is $0.041$, against a target whose range is about $0.37$ to $7.4$. Figure~\ref{fig:outer} shows six of the fifteen learned outer functions; they are smooth, and individual outer functions have a larger range than the target because of additive cancellation across coordinates. The test grid error is small relative to the range of the target.
+
+\fig{ch17_kgam_fit}{A KGAM fit to $\exp(\sin\pi x_1+x_2^2)$: target, fit and error.}{fig:kgamfit}
+
+\fig{ch17_outer}{Six of the fifteen learned outer functions $g_q$. Each is a cubic spline in one embedded coordinate.}{fig:outer}
+
+With only the $2d+1=5$ coordinates of the theorem and a smooth $\psi$, the error is several times larger: in the experiment of Figure~\ref{fig:kgamQ} below, with 3000 samples, the median error is 0.32 with five coordinates and 0.11 with nine. The convergence as coordinates are added is what one expects when a smooth embedding approximates the representation property of Kolmogorov's fractal embedding.
+
+\input{chapters/x/kq}
+
+\section{Accuracy per parameter}
+
+Figure~\ref{fig:params} compares KGAMs\index{KGAM} with two hidden layer ReLU\index{ReLU} networks trained by full batch gradient descent with momentum\index{momentum}. For each architecture we vary the size (number of knots for the KGAM, width for the network) and plot test error against the number of trained parameters. On this smooth two dimensional target, with each network trained for 3000 full batch epochs from a single random start, the KGAM reaches a test error of 0.041 with 240 parameters, while the largest network, with about 4400 parameters, reaches about 0.08, and the KGAM does so with a single linear solve rather than thousands of gradient steps. Longer training or tuning of the networks could narrow the gap. The comparison is favorable to KGAMs because the target is smooth and low dimensional; for high dimensional targets with complicated interactions, the number of embedding coordinates required grows and the comparison is less clear.
+
+\fig{ch17_params}{Test error against number of trained parameters for KGAMs and ReLU networks on the same target.}{fig:params}
+
+\section{Classification: the Iris data}
+
+The original paper illustrates KGAMs\index{KGAM} on Fisher's Iris data, where it predicts a binary sepal length outcome; here we predict the species. Using petal length and width, scaled to $[-1,1]$, we fit one KGAM per class to a one hot encoding of the label, with 8 knots per outer function and a ridge penalty, and classify by the largest output. Figure~\ref{fig:iris} shows the resulting decision regions; training accuracy is 0.97, and the boundaries between versicolor and virginica follow the overlap in the data. The classifier is again obtained in one linear solve.
+
+\figw{ch17_iris}{A KGAM classifier on two features of the Iris data, with decision regions shaded.}{fig:iris}{0.85}
+
+\section{KGAMs, KANs and transformers}
+
+It is instructive to place KGAMs\index{KGAM} beside two other architectures.
+
+A \emph{Kolmogorov Arnold network} \citep{liu2025kan} learns all the univariate functions, inner and outer, and stacks several layers. It is more flexible than a KGAM\index{KGAM}, and its learned inner functions can be interpretable, but its training is nonconvex and slower, and the original authors note that training efficiency remains an open issue.
+
+A \emph{transformer} encodes a sequence by repeated attention\index{attention} and feedforward layers. Its feedforward layers act as key value memories that store associations between patterns and outputs. The KGAM\index{KGAM} claim is that a dictionary, a map from keys to values, can be stored more efficiently in the outer functions of an additive model on a universal embedding: the embedding plays the role of the key and the outer function the role of the value. Look up then costs $O(Qd)$ univariate function evaluations: $Qd$ inner evaluations for the embedding and $Q$ outer ones.
+
+\section{Statistical properties}
+
+Because a KGAM\index{KGAM} is a GAM in fixed features, the whole theory of penalized regression splines applies. Smoothing parameters can be chosen by generalized cross validation or restricted maximum likelihood; credible bands for each outer function follow from the Gaussian posterior; and the effective degrees of freedom, $\tr(B(B^\top B+\rho\Omega)^{-1}B^\top)$, measure model complexity. Hypothesis tests for whether an embedded coordinate is needed are tests of whether the corresponding outer function is zero. None of these tools is available for a generic deep network without additional approximation.
+
+\section{Open questions}
+
+Several questions about KGAMs\index{KGAM} remain open. What is the best smooth inner function, and how many coordinates are needed as a function of dimension and smoothness? Can the mixing weights be chosen by a quasi random construction that guarantees separation with high probability? How do KGAMs compare with transformers\index{transformer} on sequence tasks when the embedding is applied to token representations? And can the outer stage be made sparse, with a horseshoe\index{horseshoe} prior selecting a small number of active coordinates, giving an architecture whose complexity adapts to the target? Chapter~\ref{ch:open} returns to the first two.
+
+\subsection*{Toward AGI}
+
+If one architecture is to serve many tasks it should be universal by theorem and efficient in parameters. Kolmogorov GAM networks have an explicit statistical form. Kolmogorov's theorem gives universality for the fractal embedding, and our experiments show efficiency on a smooth two dimensional target and an unsolved problem in four dimensions.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item A KGAM fixes a universal embedding and learns only univariate outer functions.
+\item Training is a single penalized least squares solve.
+\item Smooth inner functions need more embedding coordinates than Kolmogorov's fractal ones.
+\item The whole toolkit of generalized additive models applies to KGAMs.
+\end{itemize}
+
+\section*{Notes and further reading}
+The architecture is introduced in \citet{spolson2025kgam}; compare with Kolmogorov Arnold networks \citep{liu2025kan} and the theoretical treatment in \citet{schmidthieber2021}.
+
+\begin{exercises}
+\item Show that a KGAM with $Q$ coordinates and $K$ spline basis functions per coordinate has $QK$ trainable coefficients and that its training problem is a penalized least squares (generalized ridge) regression, which is ridge regression when $\Omega=I$.
+\item Repeat the experiment of Figure~\ref{fig:kgamfit} for $d=4$ and the target $\exp\big(\tfrac12\sum_j\sin\pi x_j\big)$ of Figure~\ref{fig:kgamQ}. How does the error behave as $Q$ grows beyond thirty, and is an error of 0.05 within reach?
+\item Replace the cubic spline outer functions by piecewise linear functions and compare accuracy at equal parameter counts.
+\item Compute pointwise posterior standard deviations for the KGAM fit and plot them as a surface. Where is the fit most uncertain?
+\item Use a KGAM as a dictionary: encode 1000 random keys in $[0,1]^3$ with random values and measure the retrieval error as a function of $Q$.
+\end{exercises}

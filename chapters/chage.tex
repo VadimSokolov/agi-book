@@ -1,0 +1,289 @@
+\chapter{The Artificial General Engineer}\label{ch:age}
+
+\section{From words to things}
+
+The general agent of Chapter~\ref{ch:agi} has so far lived in games, in text and in mathematics. This chapter takes it into the physical world. An artificial general engineer\index{artificial general engineer} (AGE) is an AI system meant to carry a physical product from concept through design, physics simulation and manufacturing. The phrase is Jeff Bezos's description of the aim of Prometheus, the company he cofounded with Vik Bajaj, who shares the role of chief executive. Its initial funding of 6.2 billion dollars was reported in November 2025. In June 2026 the company raised a further 12 billion dollars at a reported valuation of 41 billion. Its stated targets are jet engines, rocket components, chips, cars and manufacturing systems, and its founders describe it as building tools for designing physical objects.
+
+A caution is in order. Prometheus has published no architecture, and claims that months of engineering work can be done in hours are company and press statements, not published benchmarks. What follows is therefore not an account of any one system. It is the mathematics of the model families that companies working on physical design are known to use, organized by the four ingredients of Chapter~\ref{ch:agi}: a world model, a way to learn it, a way to plan with it and a way to check the result.
+
+Table~\ref{tab:agevsagi} sets the engineer beside the language model. The object learned is different in kind. An autoregressive language model learns a conditional distribution over the next token. An engineering model learns an operator, a map from one function to another: from a geometry and its loads to a field of stresses, from a shape and a flow speed to a field of pressures. And the ground truth is different in kind. For language it is human text. For engineering it is physics, expressed as partial differential equations and confirmed by test.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{A language model and an artificial general engineer compared.}\label{tab:agevsagi}
+\begin{tabular}{@{}p{1.9cm}>{\raggedright}p{3.9cm}>{\raggedright\arraybackslash}p{4.0cm}@{}}
+\toprule
+& Autoregressive language model & Artificial general engineer\\
+\midrule
+Data & Tokens of text and code & Meshes, fields, CAD, test data\\
+Object learned & $p(w_{t+1}\mid w_{1:t})$ & Operator $\mathcal{G}:a\mapsto u$\\
+Ground truth & Human text & Elasticity, fluids, heat\\
+Output & Words, programs & Geometry, blueprints, process plans\\
+Check & Human judgment & Simulation, physical test\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Engineering as optimization}
+
+Let $x\in\mathcal{X}$ denote the design variables: shape, material, topology. The physical state $u$, a displacement or velocity or temperature field, solves a partial differential equation that depends on the design,
+\begin{equation}\label{eq:agepde}
+\mathcal{N}(u;x)=0\quad\text{on }\Omega(x),\qquad u=S(x),
+\end{equation}
+where $S$ is the solution map. The design problem is
+\begin{equation}\label{eq:agedesign}
+\min_{x\in\mathcal{X}}\;J(x)=g\big(x,S(x)\big)+\lambda\,C(x)\quad\text{subject to}\quad h_k\big(x,S(x)\big)\le0.
+\end{equation}
+Here $g$ is a measure of performance such as drag, mass, compliance or thrust, $C$ is manufacturing cost, and the constraints $h_k$, $k=1,\ldots,K$, are limits on stress and temperature, tolerances and limits of supply. The difficulty is the solution map. One evaluation of $S(x)$ by finite elements or computational fluid dynamics can take hours or days, and (\ref{eq:agedesign}) needs thousands.
+
+The central idea is to learn the solver. Replace $S$ by a fast surrogate $\hat S_\theta$ fitted to simulations,
+\begin{equation}\label{eq:agesurr}
+\hat\theta=\arg\min_\theta\frac1N\sum_{i=1}^N\big\|S(x_i)-\hat S_\theta(x_i)\big\|^2,\qquad x_i\sim\pi(x).
+\end{equation}
+The training data are $N$ archived or freshly run simulations at designs drawn from a sampling distribution $\pi$, and the surrogate and the solver fields are compared on the same mesh or representation. Evaluation then takes milliseconds, and since $\hat S_\theta$ is differentiable the gradient of the surrogate objective, an estimate of $\nabla_xJ$, is available by automatic differentiation, which opens the design problem to gradient based search. \citet{li2021fno} report evaluation up to three orders of magnitude faster than traditional solvers on their test equations, and the gain depends on the physics. Some companies that build such surrogates call them large physics models. In the language of Chapter~\ref{ch:agi}, $\hat S_\theta$ is the world model, and (\ref{eq:agesurr}) is the same amortization that turns posterior inference into a forward pass in Chapters~\ref{ch:gbc} and~\ref{ch:tabpfn}.
+
+Table~\ref{tab:agemap} lists the components and the mathematical object behind each. Nearly every row has a chapter of this book behind it.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Components of an artificial general engineer.}\label{tab:agemap}
+\begin{tabular}{@{}p{2.6cm}>{\raggedright}p{3.4cm}>{\raggedright\arraybackslash}p{3.8cm}@{}}
+\toprule
+Component & Architecture & Mathematical object\\
+\midrule
+Physics surrogate & Fourier neural operator & Integral kernel operator\\
+Physics surrogate & DeepONet & Branch and trunk basis\\
+Mesh physics & Graph neural network & Message passing on a mesh\\
+Geometry encoder & Transformer & Attention as a kernel smoother\\
+Constraints & Physics informed network & Residual of the equation as a loss\\
+Generative design & Diffusion model & Score function, reverse process\\
+Search & Bayesian optimization & Gaussian process, expected improvement\\
+Fidelity fusion & Kennedy and O'Hagan & Autoregressive Gaussian process\\
+Orchestration & Language model agent & Decision process, Bellman equation\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Surrogates: learning the physics}
+
+\subsection*{Neural operators}
+
+The aim is to learn $\mathcal{G}:a(\cdot)\mapsto u(\cdot)$, from input functions such as geometry, loads and boundary data to solution fields. A neural operator\index{neural operator} \citep{kovachki2023} is a network whose layers act on functions. Layer $\ell$ takes a function $v_\ell$ to
+\begin{equation}\label{eq:ageno}
+v_{\ell+1}(x)=\sigma\Big(Wv_\ell(x)+\int_\Omega\kappa_\phi(x,y)\,v_\ell(y)\,dy\Big).
+\end{equation}
+Here, and in the rest of this section, $x$ and $y$ are points of the physical domain $\Omega$ and not designs; $W$ is a pointwise linear map, $\kappa_\phi$ a learned kernel and $\sigma$ a pointwise activation. The kernel integral is the analogue of a dense layer over a continuum. Because the layer is defined on functions and not on grid values, the network can be trained on a coarse mesh and evaluated on a fine one, with the integral discretized consistently on each, although accuracy at the finer resolution must be assessed separately. The form is not arbitrary: the solution of a linear equation with Green's function $G$ is $u(x)=\int G(x,y)f(y)\,dy$, so one linear layer of (\ref{eq:ageno}) can represent a linear solver exactly, and the nonlinearity and depth handle the rest.
+
+\subsection*{The Fourier neural operator}
+
+If the kernel depends only on the difference, $\kappa_\phi(x,y)=\kappa_\phi(x-y)$, the integral is a convolution and the convolution theorem gives
+\begin{equation}\label{eq:agefno}
+v_{\ell+1}(x)=\sigma\Big(Wv_\ell(x)+\mathcal{F}^{-1}\big(R_\phi\cdot\mathcal{F}v_\ell\big)(x)\Big),
+\end{equation}
+where $\mathcal{F}$ is the Fourier transform on a periodic domain and $R_\phi$ applies a separate learned complex matrix, mixing channels, to each of the lowest $k_{\max}$ modes and sets the rest to zero. This is the Fourier neural operator\index{Fourier neural operator} of \citet{li2021fno}. The cost is $O(n\log n)$ on $n$ grid points by the fast Fourier transform. Truncating the modes is a spectral low pass prior on the kernel: it asserts that the nonlocal interactions that matter are smooth, while the pointwise term $Wv_\ell$ and the activation still carry finer scales.
+
+Figure~\ref{fig:agefourier} shows what the truncation does to a field with two smooth bumps and a small ripple at frequency 40. Four modes give a relative error of 15 percent and eight give 9 percent. The error then stalls, and does not fall again until $k_{\max}$ reaches 40 and the ripple is resolved. The number of modes is a prior on which scales matter. It should be chosen from the physics and not left at a default.
+
+\fig{chage_fourier}{Truncating a field to its lowest $k_{\max}$ Fourier modes. Left: the field and two truncations. Right: relative error against the number of modes kept. The error stalls until the modes reach the frequency of the ripple.}{fig:agefourier}
+
+\subsection*{DeepONet}
+
+\citet{chen1995} proved that any continuous nonlinear operator on a compact set of input functions can be approximated uniformly, for suitable sensors $x_1,\ldots,x_m$ and networks, by a sum of this type, written here in the generalized form of \citet{lu2021},
+\begin{equation}\label{eq:agedeeponet}
+\mathcal{G}(a)(y)\approx\sum_{k=1}^pb_k\big(a(x_1),\ldots,a(x_m)\big)\,t_k(y)+b_0.
+\end{equation}
+The DeepONet of \citet{lu2021} makes both factors networks. The branch network $b_k$ encodes the input function at $m$ sensors. The trunk network $t_k$ is a learned basis in the output coordinate. The statistical reading is a learned basis expansion whose coefficients can depend nonlinearly on the sensor readings, as in a Karhunen Lo\`eve expansion $u(y)=\sum_k\xi_k\psi_k(y)$, and it is close in spirit to the deep partial least squares of Chapter~\ref{ch:dpls}.
+
+\subsection*{Graph networks on meshes}
+
+Engineering geometry lives on an unstructured mesh, which is a graph $(V,E)$. The mesh graph networks of \citet{pfaff2021} encode node and edge features, process them by message passing and decode an update:
+\begin{align}\label{eq:agegnn}
+e_{ij}^{(\ell+1)}&=\phi_e\big(e_{ij}^{(\ell)},h_i^{(\ell)},h_j^{(\ell)}\big),\\
+h_i^{(\ell+1)}&=\phi_h\Big(h_i^{(\ell)},\sum_{j\in\mathcal{N}(i)}e_{ij}^{(\ell+1)}\Big),\nonumber
+\end{align}
+with the field rolled forward in time as $\hat u_{t+1}=\hat u_t+{\rm Decoder}(h^{(L)})$. After $L$ rounds information has travelled at most $L$ edges, a locality like that of stiffness assembly in a finite element solver, where each element touches only its neighbors. The network is equivariant to the ordering of the nodes, since reordering them reorders the output, and using relative positions $x_i-x_j$ as edge features makes it indifferent to translation. This is the machinery of Chapter~\ref{ch:graph} applied to a mesh in place of a social network.
+
+\subsection*{Transformers on geometry}
+
+Represent a part as $n$ points or patches with features $z_i$. Attention (Chapter~\ref{ch:transformers}) computes
+\begin{equation}\label{eq:ageattn}
+{\rm Attn}(Q,K,V)_i=\sum_{j=1}^n\frac{\exp(q_i^\top k_j/\sqrt d)}{\sum_l\exp(q_i^\top k_l/\sqrt d)}\,v_j,
+\end{equation}
+which is a Nadaraya Watson kernel smoother with a learned kernel. As $n\to\infty$ with points drawn from a fixed sampling density, the sum becomes $\int\kappa(x,y)v(y)\,dy$. Attention is thus a neural operator layer with a kernel that is normalized and depends on the data. The cost is $O(n^2)$, and industrial meshes can have millions of nodes, so practical models first cluster points into slices or tokens. Since a CAD model is itself a sequence of operations, sketch, extrude, fillet, a transformer can also generate the construction history of a part, token by token, like a sentence.
+
+\subsection*{Physics informed networks}
+
+A physics informed network\index{physics informed network} \citep{raissi2019} puts the equation into the loss:
+\begin{align}\label{eq:agepinn}
+\mathcal{L}(\theta)=\;&\frac1{N_d}\sum_i\big|u_\theta(x_i)-u_i\big|^2+\frac{\lambda_r}{N_r}\sum_j\big|\mathcal{N}(u_\theta)(x_j)\big|^2\nonumber\\
+&+\frac{\lambda_b}{N_b}\sum_k\big|\mathcal{B}(u_\theta)(x_k)\big|^2.
+\end{align}
+The three terms are the misfit to data, the residual of the equation at collocation points and the residual of the boundary conditions. The derivatives inside $\mathcal{N}$ come from automatic differentiation. The Bayesian reading is immediate (Chapter~\ref{ch:dlbayes}): the residual term is the negative logarithm of a prior that concentrates on functions that nearly solve the equation, and $\lambda_r$ sets its precision. The method is useful when data are scarce, but it is hard to train for stiff, turbulent or multiscale problems.
+
+\section{Design and search}
+
+\subsection*{Generative design}
+
+A diffusion model (Chapter~\ref{ch:diffusion}) can generate designs as it generates images. A design $x_0$, represented as voxels, a point cloud or CAD parameters, is noised by $q(x_t\mid x_0)=\N(\sqrt{\bar\alpha_t}\,x_0,(1-\bar\alpha_t)I)$, a network learns the score $s_\theta(x_t,t)\approx\nabla_{x_t}\log p_t(x_t)$, and the reverse process turns noise into designs. To condition on a performance target $y$ use Bayes rule for scores,
+\begin{equation}\label{eq:ageguid}
+\nabla_{x_t}\log p_t(x_t\mid y)=\nabla_{x_t}\log p_t(x_t)+\nabla_{x_t}\log p_t(y\mid x_t).
+\end{equation}
+The second term is approximated by applying the physics surrogate to the denoised estimate of $x_0$ given $x_t$, which steers the samples toward designs that meet the specification. The output is a distribution over candidate designs and not a single answer, which is what a search procedure wants as its proposal.
+
+\subsection*{Topology optimization}
+
+The classical method that any learned system must beat is topology optimization \citep{bendsoe2003}. Each finite element $e$ carries a density $\rho_e\in[0,1]$, and its stiffness is interpolated by
+\begin{equation}\label{eq:agesimp}
+E(\rho_e)=E_{\min}+\rho_e^{\,p}(E_0-E_{\min}),\qquad p\approx3,
+\end{equation}
+where the power penalizes intermediate densities and pushes the solution toward solid or void. The minimum compliance problem is
+\begin{equation}\label{eq:agecompl}
+\min_\rho\;c(\rho)=f^\top u(\rho)\;\;\text{subject to}\;\;K(\rho)u=f,\;\;\sum_e\rho_ev_e\le V^\ast,
+\end{equation}
+with $K$ the stiffness matrix, $f$ the load, $v_e$ the volume of element $e$ and $V^\ast$ the material budget. The sensitivity follows from the adjoint method.
+
+\begin{proposition}[Compliance sensitivity]\label{prop:ageadj}
+For the problem (\ref{eq:agecompl}) with interpolation (\ref{eq:agesimp}), a load $f$ that does not depend on $\rho$, $E_0>E_{\min}>0$ and supports that make $K(\rho)$ positive definite,
+\begin{equation}\label{eq:ageadj}
+\frac{\partial c}{\partial\rho_e}=-p\,\rho_e^{\,p-1}(E_0-E_{\min})\,u_e^\top k_0u_e,
+\end{equation}
+where $u_e$ is the displacement of element $e$ and $k_0$ its stiffness matrix at unit modulus. The derivative is never positive: adding material never makes the structure more compliant.
+\end{proposition}
+
+\begin{proof}
+Differentiate $Ku=f$ with $f$ fixed: $(\partial K/\partial\rho_e)u+K(\partial u/\partial\rho_e)=0$. Then $\partial c/\partial\rho_e=f^\top\partial u/\partial\rho_e=-f^\top K^{-1}(\partial K/\partial\rho_e)u=-u^\top(\partial K/\partial\rho_e)u$, using the symmetry of $K$. Only element $e$ depends on $\rho_e$, and $\partial K_e/\partial\rho_e=p\rho_e^{p-1}(E_0-E_{\min})k_0$. Since $k_0$ is positive semidefinite the sign follows.
+\end{proof}
+
+No second solve is needed for the gradient, because the problem is self adjoint. But each iteration still needs a full solve of $Ku=f$, and that is the step a surrogate replaces. Figure~\ref{fig:agetopopt} shows a run on the standard test problem, a simply supported beam loaded at its center, with $240\times40$ elements, half of the material available and $p=3$, with a density filter of radius 2.5 elements and optimality criteria updates. Half the beam is solved and mirrored. Each of 80 iterations is a sparse solve for the 9880 free displacements among the 9922 degrees of freedom. Compliance falls from 1027 to 215, the last recorded value (Figure~\ref{fig:agetophist}). The ratio of almost five flatters the method, because the starting point is a uniform density of one half, to which the interpolation (\ref{eq:agesimp}) gives only one eighth of full stiffness. A real plate of half the thickness has half the stiffness, and its compliance under the same model is $1027\times0.125/0.5\approx257$. Against that plate the optimized design is about 1.2 times as stiff for the same mass. The gain is real but modest; what is striking is the form of the answer. The optimizer discovers a truss, which no one told it about.
+
+\fig{chage_topopt}{Topology optimization of a beam: the density after 80 iterations. Black is material.}{fig:agetopopt}
+
+\figw{chage_topopt_hist}{Compliance against iteration for the beam of Figure~\ref{fig:agetopopt}.}{fig:agetophist}{0.6}
+
+\subsection*{Bayesian optimization over designs}
+
+When gradients are unavailable or each evaluation is very expensive, the search is Bayesian (Chapter~\ref{ch:bo}). Put a Gaussian process prior on performance, $f\sim\mathcal{GP}(m,k)$. After $n$ evaluations the posterior has mean $\mu_n$ and variance $\sigma_n^2$ given by the formulas of Chapter~\ref{ch:gp}, and the expected improvement over the best value $f^\ast$ found so far is, for minimization and with $z(x)=(f^\ast-\mu_n(x))/\sigma_n(x)$, $\Phi$ the standard normal distribution function and $\phi$ its density,
+\begin{equation}\label{eq:ageei}
+{\rm EI}(x)=\E\big[(f^\ast-f(x))^+\big]=(f^\ast-\mu_n(x))\,\Phi(z)+\sigma_n(x)\,\phi(z)
+\end{equation}
+\citep{jones1998}. Where $\sigma_n(x)=0$ it equals $(f^\ast-\mu_n(x))^+$. The next simulation, or the next physical test, goes where the expected improvement is largest. Figure~\ref{fig:agebo} shows the state after four simulations with a squared exponential kernel of length scale $0.35$. Expected improvement peaks near $x=1.49$, where the posterior mean is low and the band is still wide, and the region near $x=0.7$ also scores on uncertainty alone. Each new point shrinks the band. The search stops when the largest expected improvement is below the cost of a simulation in the same units, which is a statement about the value of information.
+
+\figw{chage_bo}{Bayesian optimization of a design variable after four simulations. Top: true performance, posterior mean and pointwise band of two posterior standard deviations (about 95 percent). Bottom: expected improvement, with its maximum marked.}{fig:agebo}{0.85}
+
+\subsection*{Cheap and expensive models together}
+
+An engineer has models of several fidelities: a neural surrogate, a coarse mesh, a fine mesh, a wind tunnel. \citet{kennedy2000} link them by an autoregressive model,
+\begin{equation}\label{eq:agekoh}
+f_H(x)=r\,f_L(x)+\delta(x),\qquad f_L\sim\mathcal{GP},\quad\delta\sim\mathcal{GP},\quad f_L\perp\delta.
+\end{equation}
+Many cheap runs learn the shape of the response, and a few expensive runs learn the correction $\delta$. For calibration against the real world \citet{kennedy2001} write
+\begin{equation}\label{eq:agecalib}
+y^{\rm test}(x)=\eta(x,\theta^\ast)+\delta(x)+\varepsilon,
+\end{equation}
+where $\eta$ is the simulator at its best parameter value, $\delta$ is the model discrepancy, now between simulator and reality rather than between fidelities, and $\varepsilon$ is measurement error. This is where the engineer meets reality. The posterior uncertainty in $\delta$ is the honest error bar, and it is exactly the hierarchy of fidelity recommended as a defense against fallible verifiers in Chapter~\ref{ch:verify}: the expensive check estimates the error of the cheap one.
+
+Figure~\ref{fig:agemf} shows the idea on the test function of \citet{forrester2007}. The expensive model is $f_H(x)=(6x-2)^2\sin(12x-4)$ on the unit interval and the cheap model is $f_L(x)=\tfrac12f_H(x)+10(x-\tfrac12)-5$, which has roughly the right shape and the wrong level, slope and minimum. We are allowed four expensive runs and eleven cheap ones. A Gaussian process fitted to the four expensive runs alone has a root mean squared error of $5.6$ and puts the minimum at $x=0.52$, when the true minimizer is $0.757$. The model (\ref{eq:agekoh}), with $r$ fitted by least squares and a discrepancy with an affine trend plus a Gaussian process residual, estimates $r=2.0$, has an error of $0.024$ and finds the minimum at $0.757$. Errors and minima are evaluated on a grid of 400 points. The test is a kind one, since here the discrepancy is exactly linear in $x$, and real simulators are less obliging. The principle survives: the cheap runs carry the shape, and the few expensive runs are spent on learning how the cheap model is wrong.
+
+\figw{chage_mf}{Multi fidelity surrogate. Four runs of the expensive model (circles) and eleven of the cheap one (squares). The surrogate that uses both is indistinguishable from the expensive model; the one that uses only the expensive runs misses the minimum.}{fig:agemf}{0.9}
+
+\section{Reliability and manufacturing}
+
+\subsection*{Tail probabilities}
+
+Engineers need tail probabilities and not point predictions. With random loads and material properties $\xi$ and a limit state function $g$ (here not the performance measure of (\ref{eq:agedesign})), the probability of failure of a design is
+\begin{equation}\label{eq:agepf}
+p_f(x)=\Prob\big(g(x,\xi)<0\big)=\int\mathbb{1}\{g(x,\xi)<0\}\,p(\xi)\,d\xi.
+\end{equation}
+Plain Monte Carlo with $M$ runs has relative error about $(Mp_f)^{-1/2}$, so it needs many times $1/p_f$ samples for each estimate, a hundred million runs for ten percent accuracy at $p_f=10^{-6}$, which is only possible with a surrogate. Importance sampling, $\hat p_f=M^{-1}\sum_m\mathbb{1}\{g(x,\xi_m)<0\}\,p(\xi_m)/q(\xi_m)$ with $\xi_m$ drawn from a density $q$ that is positive on the failure region, and the vertical likelihood and nested sampling methods of Chapter~\ref{ch:vertical} reduce the count. The warning that goes with them is blunt: a surrogate that is wrong in the tail is worse than no surrogate, because failure lives where the training data are thinnest.
+
+Figure~\ref{fig:agerare} puts numbers on both statements. In the left panel the failure event is that a standard normal load exceeds $3.5$, so that $p_f=2.3\times10^{-4}$. With 10000 runs plain Monte Carlo has a relative error of 65 percent: it expects to see about two failures. Importance sampling from a normal distribution centered at the failure boundary has a relative error of 2 percent with the same 10000 runs and of 6 percent with 1000. In the right panel the true safety margin is $g(\xi)=3-\xi-0.3\,(\xi-2)_+^2$: it is linear over the ordinary range of the load and weakens faster beyond $\xi=2$. A linear surrogate is fitted to 200 runs at loads drawn from the operating distribution, the same standard normal, of which only 6 exceed 2. The fit is excellent where the data are. It predicts failure beyond $\xi=2.98$, with probability $1.4\times10^{-3}$. The truth is failure beyond $\xi=2.81$, with probability $2.5\times10^{-3}$. The surrogate understates the risk by a factor of $1.8$, and nothing in its training error would reveal it. The remedy is the one this book has urged throughout: put the expensive runs where the decision is made, which here means sampling the tail on purpose.
+
+\fig{chage_rare}{Rare events. Left: relative root mean squared error of plain Monte Carlo and of importance sampling for a failure probability of $2.3\times10^{-4}$, from 300 repetitions. Right: a surrogate fitted to runs from the operating range misses the weakening of the margin in the tail.}{fig:agerare}
+
+\subsection*{A worked example: a tolerance stack}
+
+Five parts are assembled in a line. Their dimensional errors are independent and normal with mean zero and standard deviations, in millimeters, $\sigma=(0.020,0.030,0.015,0.025,0.020)$, and the assembly works if the total error is within $\pm T$ with $T=0.10$. The stack has standard deviation
+\[
+\sigma_{\rm stack}=\Big(\sum_i\sigma_i^2\Big)^{1/2}=0.0505,
+\]
+and the yield is $2\Phi(0.10/0.0505)-1=0.952$.
+A Monte Carlo run with 200000 assemblies gives $0.953$ (Figure~\ref{fig:agestack}). The analytical yield implies about 48000 failures per million assemblies. Tightening only the worst part, from $0.030$ to $0.015$, gives $\sigma_{\rm stack}=0.0433$ and a yield of $0.979$, which more than halves the failures. The reason is that the derivative of the yield with respect to $\sigma_i$ is proportional to $-\sigma_i$, so per unit reduction in standard deviation the loosest part is always the best lever. An artificial engineer should find this lever without being told, and the calculation shows what finding it means: differentiating the yield through the model of the assembly.
+
+\figw{chage_stack}{Distribution of the total error of a five part assembly, with the tolerance limits. The shaded histogram is a Monte Carlo sample and the curve is the model density of the total error under the Gaussian assumption.}{fig:agestack}{0.7}
+
+\subsection*{Manufacturing as a constraint}
+
+A design that cannot be made has infinite cost. Add production variables $m$, for process, supplier and line, to the design problem:
+\begin{equation}\label{eq:agemfg}
+\min_{x,m}\;g\big(x,S(x)\big)+\lambda\,\big[c_{\rm mat}(x)+c_{\rm proc}(x,m)+c_{\rm scrap}(x,m)\big],
+\end{equation}
+the sum of material, process and scrap costs, subject to a limit on lead time, a floor on capacity and a floor on yield. The structure is mixed: the choice of process is discrete and the geometry is continuous. A beautiful topology that cannot be cast or machined is not a solution, which is why manufacturing costs and feasibility constraints belong in the design problem and not in a review that follows it.
+
+\section{The agent loop}
+
+The components are orchestrated by an agent, typically a language model that calls tools: a CAD kernel, a mesher, the surrogate, the full solver, a cost model. This is a Markov decision process in the sense of Chapter~\ref{ch:rl}. The state is the specification, the current design and the results so far. The actions are to edit the geometry, run the surrogate, run the solver or order a physical test, and each has a cost $c(a)$. The Bellman equation is
+\begin{equation}\label{eq:agebell}
+V(s)=\max_a\Big\{-c(a)+\gamma\,\E\big[V(s')\mid s,a\big]\Big\},
+\end{equation}
+with terminal reward $-J(x_{\rm final})$ when the specification is met. Cheap actions are used to explore and expensive ones to verify. This is the AlphaZero pattern: a fast learned evaluator and a search guided by it. The difference from chess is that ground truth is not free: in chess the rules give exact moves and outcomes at no cost, while here every solver run or physical test is paid for. The optimal policy in (\ref{eq:agebell}) runs the solver only when the expected change in the decision is worth the solver's cost, which extends the generate and verify calculation of Proposition~\ref{prop:verbestk} to a fallible first stage.
+
+The whole system is a composite map from a specification $X$ to a manufacturable design $Y$,
+\begin{equation}\label{eq:agecomp}
+Y=F(X),\qquad F=F_{\rm mfg}\circ F_{\rm search}\circ F_{\rm eval}\circ F_{\rm gen},
+\end{equation}
+generate, evaluate, search, manufacture, with a verification loop from search back to generation and an agent choosing the order of calls. Whether such a system is one model or a composition of narrow models under an agent is, on this view, a question of implementation. The mathematics is the same.
+
+\section{The economics of a surrogate}
+
+Let a full simulation cost $c_f$, a surrogate call $c_s$, the training set contain $N$ simulations, and a design program need $M$ evaluations.
+
+\begin{proposition}[Break even]\label{prop:agebreak}
+Direct simulation costs $Mc_f$ and the surrogate route costs $Nc_f+Mc_s$. If $c_s<c_f$, the surrogate is cheaper if and only if
+\begin{equation}\label{eq:agebreak}
+M>M^\ast=\frac{Nc_f}{c_f-c_s},
+\end{equation}
+and $M^\ast\approx N$ when $c_s\ll c_f$.
+\end{proposition}
+
+\begin{proof}
+The surrogate is cheaper when $Mc_f>Nc_f+Mc_s$, that is $M(c_f-c_s)>Nc_f$; divide by $c_f-c_s>0$. If $c_s\ge c_f$ the surrogate route is never cheaper.
+\end{proof}
+
+With $c_f=24$ hours, $c_s=0.01$ seconds and $N=1000$ the curves of Figure~\ref{fig:agebreak} cross at $M^\ast\approx1000$. With these costs any program that needs more than about a thousand evaluations wins, and if the surrogate is accurate over the next program's designs it is reused there at no training cost. Three consequences follow. The moat is the training data: decades of proprietary simulations and test results held by aerospace and automotive firms. The industries that gain most are those with expensive simulations and many design iterations. And when experiments become cheap firms run more of them, so the demand for verification rises as its price falls.
+
+\figw{chage_breakeven}{Compute hours against the number of design evaluations, for direct simulation and for a surrogate trained on 1000 simulations. The curves cross near 1000 evaluations.}{fig:agebreak}{0.75}
+
+\section{Limits}
+
+\emph{Extrapolation.} Surrogates are trustworthy near their training data. A genuinely novel design may lie away from the training distribution, and the prior of Chapter~\ref{ch:agi} gives no guarantee where it has no support.
+
+\emph{Verification.} Someone must still check the output, and certification bodies require analysis that can be traced. Table~\ref{tab:verladder} places engineering below games, formal mathematics and programming: checks are costly and never exact.
+
+\emph{Rare events.} Failure lives in the tails, where data are thinnest and a confident surrogate is most dangerous.
+
+\emph{Generality.} One model across elasticity, fluids, heat and electromagnetism is an open bet. Whether the right basis is a neural operator, a transformer or a composition of both is not settled.
+
+These are gaps of Chapter~\ref{ch:agi}, chiefly the prior, the reward and the cost of experience, in the dress of a particular trade. The artificial general engineer is a test of whether the program of this book survives contact with a world in which the verifier is a wind tunnel.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item An artificial general engineer is a composite map: generate, evaluate, search, manufacture, verify.
+\item Its core mathematical object is an operator between function spaces and not a distribution over the next token.
+\item Neural operators, graph networks and attention are all versions of an integral $\int\kappa(x,y)v(y)\,dy$ with a learned kernel.
+\item Gaussian process surrogates, expected improvement and the Kennedy and O'Hagan discrepancy decide where to spend expensive simulations and tests.
+\item Reliability is a statement about tails, and a surrogate that is wrong in the tail is worse than none.
+\item A surrogate pays for itself after about as many evaluations as it took to train; whoever owns the simulation archive owns the surrogate.
+\end{itemize}
+
+\section*{Notes and further reading}
+Neural operators are surveyed in \citet{kovachki2023}; the Fourier neural operator is from \citet{li2021fno}, DeepONet from \citet{lu2021} after the theorem of \citet{chen1995}, mesh graph networks from \citet{pfaff2021} and physics informed networks from \citet{raissi2019}. Topology optimization is treated in \citet{bendsoe2003}, efficient global optimization in \citet{jones1998}, and multi fidelity modeling and calibration in \citet{kennedy2000} and \citet{kennedy2001}, with the test function of \citet{forrester2007}. The account of Prometheus rests on press reports of November 2025 and June 2026. Six of the figures of this chapter were computed by the script in the folder \texttt{scripts/age\_deck} of the source archive, and the multi fidelity and rare event figures by \texttt{part13.py}.
+
+\begin{exercises}
+\item Show that a single linear layer of (\ref{eq:ageno}) with $W=0$ and $\kappa$ equal to the Green's function reproduces the solution operator of a linear equation, and write the Green's function of $-u''=f$ on $[0,1]$ with zero boundary values.
+\item Repeat the experiment of Figure~\ref{fig:agefourier} with the ripple at frequency 12. At what $k_{\max}$ does the error drop?
+\item Derive the formula for the yield of a tolerance stack and show that $\partial\,\text{yield}/\partial\sigma_i$ is proportional to $-\sigma_i$. Which part should be tightened second?
+\item In the model (\ref{eq:agekoh}) with $r$ known, find the posterior mean of $f_H(x)$ given $n_L$ cheap runs and $n_H$ expensive runs at a subset of the same inputs.
+\item Using Proposition~\ref{prop:agebreak}, compare three industries: chips, jet engines and consumer products. Estimate $c_f$, $N$ and $M$ for each and say which gains most.
+\item Formulate the decision to run the full solver on a candidate design as an optimal stopping problem, and express the threshold in terms of the surrogate's predictive mean and standard deviation, the loss of the best design found so far and the solver's cost.
+\item Is an artificial general engineer a single model or a composition of narrow models under an agent? State what observable difference, if any, the answer would make.
+\end{exercises}

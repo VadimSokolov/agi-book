@@ -1,0 +1,65 @@
+\chapter{AI Assisted Research and Digital Twins}\label{ch:research}
+
+\section{Research as a game}
+
+AlphaZero\index{AlphaZero} improved by playing itself: each generation produced better training data for the next. Research has a similar structure. A researcher writes a paper; the paper becomes part of the context for the next; questions answered open new questions; and the accumulated record shapes how the next problem is approached. With a large language model\index{language model} as a collaborator, this loop can be made explicit. The model is given the researcher's full publication record, notes and questions; it drafts, computes and checks; the researcher corrects and directs; and each completed project improves the context for the next. We call the combination of a researcher's record and an AI collaborator that knows it a \emph{digital twin} of the researcher.
+
+\section{Ten parallels with AlphaZero}
+
+The analogy can be made point by point.
+\begin{enumerate}[itemsep=2pt]
+\item \emph{Self play.} AlphaZero plays itself; a researcher with a digital twin argues with a model of their own thinking.
+\item \emph{Policy prior.} The network's prior proposes moves; the twin's knowledge of past work proposes directions.
+\item \emph{Search.} Monte Carlo tree search (MCTS) explores consequences before committing; the twin explores derivations, simulations and literature before a claim is written.
+\item \emph{Value estimate.} The value head of the shared network estimates the outcome from a position; the researcher judges which results matter.
+\item \emph{Distillation.} Search results train the network; completed papers enrich the twin's context.
+\item \emph{Exploration noise.} Dirichlet noise discourages premature convergence; deliberate questioning of assumptions does the same in research.
+\item \emph{Blind spots.} A low prior hides good moves (Chapter~\ref{ch:alphazero}); a strong research tradition can hide good ideas. Broad search is the remedy in both.
+\item \emph{Verification.} Game outcomes are unambiguous; proof assistants check formal arguments and computation checks numerical claims, which is why every figure in this book comes with code.
+\item \emph{Compounding.} AlphaZero improves over training; each paper makes the next one better informed.
+\item \emph{Human judgment.} AlphaZero optimizes a fixed reward; research requires choosing the reward, that is, deciding which questions are worth asking. That remains the researcher's role.
+\end{enumerate}
+
+\section{A model of recursive improvement}
+
+A minimal model of compounding treats research quality $q_t\in(0,1)$ after $t$ projects as following a logistic recursion,
+\begin{equation}
+q_{t+1} = q_t + \eta\,q_t(1-q_t),
+\end{equation}
+where $\eta$ measures how much each project feeds into the next. Figure~\ref{fig:recursive} plots three values of $\eta$. Without memory of past work the improvement is slow; with feedback through a digital twin\index{digital twin} it is faster; with strong recursive self improvement quality saturates quickly. The model is crude, but it captures the qualitative point that the benefit of an AI collaborator grows with how well it accumulates and reuses context.
+
+\fig{ch29_recursive}{A logistic model of recursive learning across successive projects, for three rates of feedback.}{fig:recursive}
+
+\section{Measuring improvement}
+
+Chess has the Elo\index{Elo} system \citep{elo1978} to measure progress; research does not. Elo updates a rating after each game by $K$ times the difference between the result and its expected value under the logistic model of Figure~\ref{fig:elo}. Figure~\ref{fig:elotrack} simulates an agent whose true strength increases over successive generations and whose rating is updated against an opponent whose strength equals the agent's current rating, with three values of $K$. Small $K$ tracks smoothly but lags; large $K$ tracks quickly but noisily. This is the bias variance tradeoff again, now in the measurement of progress. For research the analogous question is how to evaluate output quality with noisy signals such as referee reports and citations, and the Bayesian answer is a hierarchical model\index{hierarchical model} of quality with appropriately shrunk updates.
+
+\figw{ch24_elo}{The Elo expected score as a function of rating difference, logistic and normal versions.}{fig:elo}{0.9}
+
+\fig{ch29_elo_track}{Elo ratings of a self improving agent updated with three values of $K$.}{fig:elotrack}
+
+\section{What changes, and what does not}
+
+AI assisted research changes the cost of many tasks: literature review, routine derivation, simulation, plotting, typesetting, checking. It does not change what makes research valuable: the choice of question, the recognition of a surprising result, and the judgment of what is true. A digital twin\index{digital twin} that knows a researcher's record can propose connections that the researcher would recognize as natural, and occasionally ones the researcher would not have seen. It can also propagate errors confidently, so verification by computation and proof is more important, not less. This book was itself written in that mode, and its insistence that every figure be reproducible from code reflects the lesson.
+
+\subsection*{Toward AGI}
+
+Research is the task whose automation would make progress recursive. The parallel with AlphaZero is exact where results can be verified, by proof, by computation or by experiment, and it weakens where they cannot.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Research with an AI collaborator resembles self play: each result improves the next.
+\item A digital twin knows the researcher's record and reasoning.
+\item Verification by computation and proof becomes more important, not less.
+\item Choosing the question remains the researcher's role.
+\end{itemize}
+
+\section*{Notes and further reading}
+The analogy draws on AlphaZero \citep{silver2018}.
+
+\begin{exercises}
+\item For small $\eta$, solve the logistic recursion approximately by its continuous time limit and find the approximate number of projects needed to go from $q_0=0.2$ to the first project at which $q\ge0.9$, as a function of $\eta$.
+\item Show that the Elo update is a stochastic gradient step on the log loss of the logistic model for game outcomes.
+\item Propose a Bayesian hierarchical model for the quality of research papers given noisy referee scores, and derive the shrinkage of the posterior estimate of a paper's latent quality toward its author's mean.
+\item Design an experiment to measure whether an AI collaborator improves research output. What would be the treatment, the outcome and the main threats to validity?
+\end{exercises}

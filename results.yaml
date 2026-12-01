@@ -1,0 +1,161 @@
+# results.yaml: the catalog of the book's results.
+# One entry per result that is new in the book, comes from the authors' own papers, or corrects one of those papers.
+# Results of other authors go in the chapter summaries, with their authors. Guide: references/repository.md.
+#
+# Fields:
+#   id          stable name: lowercase letters, digits and underscores; never reused for another result
+#   name        a short descriptive name; agents cite it together with the printed number
+#   label       the \label of the statement (LaTeX) or the id of its div (Quarto)
+#   chapter     the chapter key, as in book.yaml
+#   origin      book, paper:KEY or corrected:KEY, with KEY from related_papers in book.yaml
+#   status      proved, computed, conditional, open, counterexample or withdrawn
+#   conditions  for conditional: the statements the result assumes and the book does not prove
+#   erratum     for withdrawn: what was wrong, and the version that corrects it
+#   highlight   true for the 3 to 8 results that the README and the website feature
+#   summary     one sentence in plain words
+#   statement   the result as the book states it, with the same hypotheses, quantifiers, constants and rates; standard LaTeX only, no book macros
+#   supersedes  optional: the statement this one replaces, e.g. the version in a paper
+#
+# bookrepo.py inventory prints a stub for every labeled theorem, proposition, lemma, corollary, conjecture and open question.
+#
+# - id: adjoint_statistic_sufficient
+#   name: The adjoint statistic is sufficient
+#   label: m:lem:adjoint
+#   chapter: "15"
+#   origin: book
+#   status: proved
+#   highlight: true
+#   summary: For a linear forward map with Gaussian noise, the adjoint of the forward map applied to the data is a sufficient statistic.
+#   statement: >-
+#     Let $G$ be a bounded linear map ... Then $G^* Y$ is sufficient for $\theta$.
+
+- id: horseshoe_density_bounds
+  name: Horseshoe marginal density and two sided bounds
+  label: thm:hsbounds
+  chapter: "6"
+  origin: paper:carvalho2010
+  status: proved
+  highlight: true
+  summary: The horseshoe prior has an exact marginal density in terms of the exponential integral, with logarithmic upper and lower bounds that show a pole at zero and tails decaying like theta to the minus two.
+  statement: >-
+    Let $\theta\mid\lambda\sim N(0,\lambda^2)$ with $\lambda\sim C^+(0,1)$ (standard half Cauchy), and let $K=(2\pi^3)^{-1/2}$. The marginal density of $\theta$ is $p(\theta)=K\,e^{\theta^2/2}\,E_1(\theta^2/2)$, where $E_1(x)=\int_1^\infty e^{-xt}/t\,dt$, and for every $\theta\neq 0$, $\frac{K}{2}\log\big(1+\frac{4}{\theta^2}\big) < p(\theta) < K\log\big(1+\frac{2}{\theta^2}\big)$. In particular $p(\theta)\to\infty$ as $\theta\to 0$, and $p(\theta)$ decays like $\theta^{-2}$ as $|\theta|\to\infty$.
+- id: horseshoe_tail_robustness
+  name: Tail robustness of the horseshoe posterior mean
+  label: prop:hstail
+  chapter: "6"
+  origin: paper:carvalho2010
+  status: proved
+  highlight: false
+  summary: Under the standard horseshoe prior and a normal observation of unit variance, the posterior mean equals the observation plus the score of the marginal density, and the difference between them vanishes for large observations.
+  statement: >-
+    Let $\theta\mid\lambda\sim N(0,\lambda^2)$ with $\lambda\sim C^+(0,1)$ (the standard horseshoe prior), let $y\mid\theta\sim N(\theta,1)$, and let $m(y)$ be the marginal density of $y$. Then $\mathbb{E}[\theta\mid y]=y+\frac{d}{dy}\log m(y)$, and $\big|\mathbb{E}[\theta\mid y]-y\big|\to 0$ as $|y|\to\infty$.
+- id: polya_gamma_laplace_transform
+  name: Laplace transform of the Pólya Gamma distribution
+  label: thm:pglaplace
+  chapter: "9"
+  origin: paper:psw2013pg
+  status: proved
+  highlight: false
+  summary: The Pólya Gamma variable with shape b and no tilting has Laplace transform equal to an inverse power of the hyperbolic cosine.
+  statement: >-
+    Let $\omega$ have the Pólya Gamma distribution $\mathrm{PG}(b,0)$ with $b>0$, that is $\omega \overset{D}{=} \frac{1}{2\pi^2}\sum_{k=1}^\infty g_k/(k-1/2)^2$ with $g_k$ independent Gamma$(b,1)$ variables. Then $\mathbb{E}\big[e^{-\omega t}\big]=\cosh^{-b}\big(\sqrt{t/2}\big)$ for all $t\geq 0$.
+- id: polya_gamma_identity
+  name: Pólya Gamma identity for logistic and binomial likelihoods
+  label: thm:pgid
+  chapter: "9"
+  origin: paper:psw2013pg
+  status: proved
+  highlight: true
+  summary: A binomial likelihood in the log odds is a mixture of Gaussian kernels over a Pólya Gamma variable, and the mixing variable has a Pólya Gamma conditional law with an explicit mean.
+  statement: >-
+    Let $b>0$, $a\in\mathbb{R}$ and $\psi\in\mathbb{R}$, and put $\kappa=a-b/2$. Then $\frac{(e^{\psi})^a}{(1+e^{\psi})^b}=2^{-b}e^{\kappa\psi}\int_0^\infty e^{-\omega\psi^2/2}\,p(\omega\mid b,0)\,d\omega$, where $p(\omega\mid b,0)$ is the density of $\mathrm{PG}(b,0)$. Moreover the density proportional to $e^{-\omega\psi^2/2}p(\omega\mid b,0)$ is the $\mathrm{PG}(b,\psi)$ density, where $\mathrm{PG}(b,c)$ is the law of $\frac{1}{2\pi^2}\sum_{k=1}^\infty g_k/\big((k-1/2)^2+c^2/(4\pi^2)\big)$ with $g_k$ independent Gamma$(b,1)$ variables, and under it $\mathbb{E}[\omega]=\frac{b}{2\psi}\tanh(\psi/2)$, read as its limit $b/4$ at $\psi=0$.
+- id: smem_monotone_descent
+  name: Monotone descent of scale mixture EM for ridge logistic regression
+  label: prop:smem
+  chapter: "10"
+  origin: paper:ps2026fast
+  status: proved
+  highlight: false
+  summary: Each scale mixture EM step for ridge penalized logistic regression is a weighted ridge solve that never increases the objective.
+  statement: >-
+    Let $X$ have rows $x_i^\top$, $y_i\in\{0,1\}$, $\tau>0$, and $\mathcal{L}(\beta)=\sum_{i=1}^n\big[\log(1+e^{z_i})-y_iz_i\big]+\frac{1}{2\tau^2}\|\beta\|^2$ with $z_i=x_i^\top\beta$. Let $\hat\omega(\xi)=\tanh(\xi/2)/(2\xi)$ with $\hat\omega(0)=1/4$, $\hat\Omega_t=\operatorname{diag}\big(\hat\omega(x_i^\top\beta^{(t)})\big)$ and $\kappa_i=y_i-\tfrac12$. Let $\beta^{(t+1)}$ solve $\big(X^\top\hat\Omega_tX+\tau^{-2}I\big)\beta=X^\top\kappa$. Then $\mathcal{L}(\beta^{(t+1)})\leq\mathcal{L}(\beta^{(t)})$, with strict inequality unless $\beta^{(t)}$ is the minimizer of $\mathcal{L}$.
+- id: vertical_representation
+  name: Vertical representation of the marginal likelihood
+  label: prop:vertical
+  chapter: "14"
+  origin: paper:polsonscott2014vertical
+  status: proved
+  highlight: false
+  summary: The marginal likelihood is the area under the curve of the prior mass above each likelihood level, which turns a high dimensional integral into a one dimensional one.
+  statement: >-
+    Let $L\ge 0$ be measurable, let $\pi$ be a probability measure, and let $X(\lambda)=\pi\{\theta: L(\theta)>\lambda\}$. Then $Z=\int L\,d\pi=\int_0^\infty X(\lambda)\,d\lambda$.
+- id: particle_learning_exact_resample_propagate
+  name: Exactness of resample then propagate in particle learning
+  label: prop:plexact
+  chapter: "15"
+  origin: paper:carvalho2010pl
+  status: proved
+  highlight: false
+  summary: For fixed parameters, resampling states with the predictive likelihood and then propagating from the exact conditional gives a draw from the next filtering distribution.
+  statement: >-
+    Consider a state space model in which, for fixed parameters, the states $x_t$ form a Markov chain with transition density $p(x_{t+1}\mid x_t)$ and each observation $y_t$ depends on the past only through the current state, with density $p(y_t\mid x_t)$, and write $y_{1:t}=(y_1,\ldots,y_t)$. The filtering distributions satisfy $p(x_{t+1}\mid y_{1:t+1})=\int p(x_{t+1}\mid x_t,y_{t+1})\,w_t(x_t)\,p(x_t\mid y_{1:t})\,dx_t$, where $w_t(x_t)=p(y_{t+1}\mid x_t)/p(y_{t+1}\mid y_{1:t})$. Consequently, drawing $x_t$ from the tilted distribution proportional to $p(y_{t+1}\mid x_t)\,p(x_t\mid y_{1:t})$ and then propagating it from $p(x_{t+1}\mid x_t,y_{t+1})$ produces a draw from $p(x_{t+1}\mid y_{1:t+1})$.
+- id: check_loss_identifies_posterior_quantile_generator
+  name: The check loss identifies the posterior quantile generator
+  label: prop:gbcloss
+  chapter: "17"
+  origin: paper:ps2025gbc
+  status: proved
+  highlight: true
+  summary: Among all functions of the data and a uniformly drawn quantile level, the expected check loss is minimized by the posterior quantile function, so with unlimited simulations and a flexible enough network the trained map generates exact posterior draws.
+  statement: >-
+    Let $(\theta,y)$ be drawn from the joint model with $\theta$ real and $\mathbb{E}|\theta|<\infty$, let $\rho_\tau(u)=u(\tau-\mathbb{1}\{u<0\})$ be the check loss, and let $\tau$ be uniform on $(0,1)$ and independent of $(\theta,y)$. Among all measurable functions $q(y,\tau)$, the expected loss $\mathbb{E}[\rho_\tau(\theta-q(y,\tau))]$ is minimized by $q(y,\tau)=G(y,\tau)=\inf\{t:F_{\theta\mid y}(t)\geq\tau\}$, where $F_{\theta\mid y}$ is the conditional distribution function of $\theta$ given $y$.
+- id: optimizing_a_biased_reward
+  name: Optimizing a biased reward loses at most twice the bias
+  label: prop:verbias
+  chapter: "42"
+  origin: book
+  status: proved
+  highlight: false
+  summary: A policy trained on a reward model whose error is uniformly bounded by epsilon loses at most twice epsilon in true reward, and the bound is attained.
+  statement: >-
+    Let $r$ be the reward we care about and $\hat r=r+b$ a learned reward with error $b$. Let $\hat\pi$ maximize $\mathbb{E}_\pi \hat r$ over a class of policies and let $\pi^\star$ maximize $\mathbb{E}_\pi r$ over the same class. If $\|b\|_\infty\le\epsilon$ then $\mathbb{E}_{\pi^\star}r-\mathbb{E}_{\hat\pi}r\le 2\epsilon$. The bound is attained: there are rewards and biases of size $\epsilon$ for which the loss is exactly $2\epsilon$.
+- id: learning_from_a_noisy_verifier
+  name: Learning from a noisy but even handed verifier
+  label: prop:verhv
+  chapter: "42"
+  origin: book
+  status: proved
+  highlight: false
+  summary: A verifier whose pass rates depend only on correctness gives an affine transform of the exact objective, so the optimal policy is unchanged and learning is slower by the factor alpha minus zeta.
+  statement: >-
+    Let $v(x,y)\in\{0,1\}$ indicate that answer $y$ to problem $x$ is correct. Let the reward be the verdict of a verifier that passes a correct answer with probability $\alpha$ and an incorrect answer with probability $\zeta<\alpha$, with these rates not depending on $(x,y)$ beyond its correctness. Then the expected reward of a policy $\pi$ is $\mathbb{E}_\pi[\text{verdict}]=\zeta+(\alpha-\zeta)\,\mathbb{E}_\pi[v]$. Consequently the optimal policy is the same as under the exact verifier, and the expected policy gradient is the exact one multiplied by $\alpha-\zeta$.
+- id: best_of_k_candidates
+  name: Best of k candidates with an exact verifier, optimal batch size
+  label: prop:verbestk
+  chapter: "42"
+  origin: book
+  status: proved
+  highlight: false
+  summary: Generating several candidates and keeping one that verifies succeeds with probability one minus (1-p)^k, and treating the batch size as continuous gives a closed form for the batch size that maximizes expected net value.
+  statement: >-
+    Suppose each candidate is correct independently with probability $p$, the verifier is exact, generating a candidate costs $c_g$, checking it costs $c_v$, and a verified answer is worth $W$. The probability that at least one of $k$ candidates verifies is $1-(1-p)^k$. The expected net value $W\{1-(1-p)^k\}-k(c_g+c_v)$ of generating $k$ candidates in a batch is maximized near $k^\star=\log\{(c_g+c_v)/(W\nu)\}/\log(1-p)$, where $\nu=-\log(1-p)$, provided the right side is positive, and otherwise at $k=0$.
+- id: checks_turn_exponential_work_into_linear_work
+  name: Checking every step turns exponential work into linear work
+  label: prop:verhorizon
+  chapter: "42"
+  origin: book
+  status: proved
+  highlight: true
+  summary: For a long task whose steps fail silently, checking each step reduces the expected work from exponential in the number of steps to linear, and a square root rule gives the best spacing of costly checks.
+  statement: >-
+    A task has $n$ steps. Each attempt at a step succeeds independently with probability $p$, and a failure is silent unless it is checked. Checks are exact. Work is measured in steps attempted. (1) If the result is checked only at the end and a failed task is started again, the expected work is $n\,p^{-n}$. (2) If every step is checked and a failed step is repeated, the expected work is $n/p$. (3) If a check is made after every block of $m$ steps, where $m$ divides $n$, and costs $c_v$, and a failed block is repeated, the expected cost is $(n/m)(m+c_v)\,p^{-m}$. With $\lambda=-\log p$ and $m$ treated as continuous it is minimized at $m^\star=\{-\lambda c_v+\sqrt{\lambda^2c_v^2+4\lambda c_v}\}/(2\lambda)$, which is close to $\sqrt{c_v/\lambda}$ when $\lambda c_v$ is small, a square root rule of the form found by Young (1974) for the spacing of checkpoints.
+- id: gain_from_one_generation
+  name: Expected gain of self modification with a noisy evaluator and the Bayes acceptance threshold
+  label: prop:rsigain
+  chapter: "43"
+  origin: book
+  status: proved
+  highlight: true
+  summary: When most self modifications are harmful and the evaluation is noisy, accepting whatever looks better can make a system worse on average, while a Bayes threshold always gives a positive expected gain.
+  statement: >-
+    Let the true effect of a proposed modification on capability be $\delta\sim N(\mu,\tau^2)$ with $\mu<0$, let the system observe $y=\delta+\varepsilon$ with $\varepsilon\sim N(0,\sigma_e^2)$ independent of $\delta$, and let it adopt the modification if $y>c$. Let $s^2=\tau^2+\sigma_e^2$, $z=(c-\mu)/s$, and let $\Phi$ and $\phi$ be the standard normal distribution function and density. The expected change in capability is $\mathbb{E}[\delta\,\mathbb{1}\{y>c\}]=\mu\{1-\Phi(z)\}+(\tau^2/s)\,\phi(z)$. With the naive threshold $c=0$ it is negative whenever $\sigma_e$ is large enough, and it tends to $\mu/2$ as $\sigma_e\to\infty$. It is maximized over $c$ by the Bayes threshold $c^\star=-\mu\sigma_e^2/\tau^2$, which accepts a modification exactly when its posterior mean effect is positive, and at $c^\star$ the expected gain is positive for every $\sigma_e$.

@@ -1,0 +1,90 @@
+\chapter{Gaussian Processes and Kernel Methods}\label{ch:gp}
+
+\section{Priors over functions}
+
+The models of the previous chapters put priors on parameters. A Gaussian process\index{Gaussian process} puts a prior directly on functions. We say $f\sim\mathcal{GP}(m,k)$ if for every finite set of inputs $x_1,\dots,x_n$ the vector $(f(x_1),\dots,f(x_n))$ is multivariate normal with mean $(m(x_i))_i$ and covariance matrix $K_{ij}=k(x_i,x_j)$. Together with the mean function $m$, the covariance function $k$, also called the kernel, encodes everything we believe about the function before seeing data: its smoothness, its length scale\index{length scale}, its periodicity, its trend. Gaussian processes are the infinite dimensional version of Bayesian linear regression, and they are the right place to see clearly several ideas that recur throughout AI: kernels as similarity measures, marginal likelihood\index{marginal likelihood} as a tool for learning hyperparameters, and posterior predictive\index{posterior predictive} uncertainty that grows away from the data.
+
+\section{Kernels}
+
+A function $k(x,x')$ is a valid covariance function if it is symmetric and every matrix it generates is positive semidefinite. Figure~\ref{fig:gpkernels} shows draws from four common choices on the unit interval.
+\begin{itemize}[itemsep=2pt]
+\item The \emph{squared exponential} kernel $k(x,x')=\exp(-\|x-x'\|^2/(2\ell^2))$ gives infinitely differentiable sample paths. The length scale $\ell$ sets the distance over which function values are correlated.
+\item The \emph{Matérn} family interpolates between rough and smooth. Writing $r=\|x-x'\|$, the kernel with smoothness $\nu=3/2$ is $k(r)=(1+\sqrt3r/\ell)\exp(-\sqrt3r/\ell)$ and the sample paths are once differentiable. Matérn kernels are often more realistic than the squared exponential for physical data.
+\item The \emph{periodic} kernel, for scalar inputs, $k(x,x')=\exp(-2\sin^2(\pi|x-x'|/p)/\ell^2)$ produces functions that repeat with period $p$.
+\item The \emph{linear} kernel $k(x,x')=\sigma_0^2+x^\top x'$ gives straight lines, and recovers Bayesian linear regression.
+\end{itemize}
+Sums and products of kernels are kernels, so complicated structure can be assembled from simple parts: a trend plus a seasonal component plus a smooth local deviation, for example.
+
+\fig{chgp_prior_kernels}{Each panel shows four draws from a Gaussian process prior with one of four kernels.}{fig:gpkernels}
+
+The kernel matrix of the squared exponential kernel on a grid (Figure~\ref{fig:gpkm}) is a band around the diagonal: nearby inputs are strongly correlated, distant ones nearly independent. With each row normalized to sum to one, this matrix is exactly the attention\index{attention} matrix of a kernel smoother\index{kernel smoother} with the same kernel, a connection we develop in Chapter~\ref{ch:transformers}.
+
+\figw{chgp_kernel_matrix}{A squared exponential kernel matrix on a grid of fifty points.}{fig:gpkm}{0.8}
+
+\section{Posterior prediction}
+
+With observations $y_i=f(x_i)+\epsilon_i$, $\epsilon_i\sim\N(0,\sigma^2)$ independent of one another and of $f$, and a zero mean prior, the posterior of the function values $f_\ast=f(X_\ast)$ at new inputs $X_\ast$ is Gaussian with
+\begin{align}
+\E[f_\ast\mid y] &= K_{\ast}(K+\sigma^2I)^{-1}y,\label{eq:gpmean}\\
+\operatorname{Cov}[f_\ast\mid y] &= K_{\ast\ast} - K_\ast(K+\sigma^2I)^{-1}K_\ast^\top,\label{eq:gpcov}
+\end{align}
+where $K=k(X,X)$, $K_\ast=k(X_\ast,X)$ and $K_{\ast\ast}=k(X_\ast,X_\ast)$. The mean is a linear smoother of the data, $\E[f(x_\ast)\mid y]=\sum_iw_i(x_\ast)y_i$, with weights $w(x_\ast)=(K+\sigma^2I)^{-1}k(X,x_\ast)$ that, unlike the Nadaraya Watson\index{Nadaraya Watson} weights of Chapter~\ref{ch:transformers}, need not be positive and account for the correlation among the observations. Adding $\sigma^2I$ to \eqref{eq:gpcov} gives the posterior predictive\index{posterior predictive} covariance of new noisy observations. For fixed hyperparameters the variance does not depend on $y$ at all, only on the locations of the data. Figure~\ref{fig:gppost} shows the posterior for fifteen observations of $\sin8x+x/2$: the band is narrow near the data and widens in gaps and beyond the ends.
+
+\fig{chgp_posterior}{Gaussian process regression with a squared exponential kernel: posterior mean and a band of two posterior standard deviations.}{fig:gppost}
+
+\section{Learning the kernel}
+
+The kernel has hyperparameters, such as the length scale\index{length scale}, the signal variance and the noise variance. The Bayesian way to learn them is to maximize (type II maximum likelihood, or empirical Bayes) or integrate over (full Bayes) the marginal likelihood\index{marginal likelihood}
+\begin{equation}\label{eq:gplml}
+\begin{split}
+\log p(y\mid\ell) = &-\tfrac12 y^\top(K_\ell+\sigma^2I)^{-1}y\\
+&- \tfrac12\log\det(K_\ell+\sigma^2I) - \tfrac n2\log2\pi.
+\end{split}
+\end{equation}
+The first term rewards fit and the second penalizes complexity: a short length scale\index{length scale} can fit any data, but it spreads prior probability over a huge space of wiggly functions and so pays a large determinant penalty. Figure~\ref{fig:gplml} plots \eqref{eq:gplml} against the length scale for the data of Figure~\ref{fig:gppost}. The maximum is at a moderate length scale, and Figure~\ref{fig:gpls} shows why: too short and the posterior mean chases the noise at the data points and reverts to zero between them; too long and it cannot bend enough to follow the function. This is Bayesian Occam's razor at work, the same principle that resolves the double descent\index{double descent} puzzle in Chapter~\ref{ch:doubledescent}.
+
+\fig{chgp_lml}{The log marginal likelihood as a function of the length scale. Complexity is penalized automatically.}{fig:gplml}
+
+\fig{chgp_lengthscales}{Posterior fits at three length scales: too short, moderate and too long.}{fig:gpls}
+
+\section{Kernels and feature maps}
+
+Mercer's theorem says that a continuous positive definite kernel on a compact set has an expansion $k(x,x')=\sum_j\lambda_j\phi_j(x)\phi_j(x')$ with nonnegative eigenvalues and orthonormal eigenfunctions. A Gaussian process\index{Gaussian process} is therefore a Bayesian linear model $f(x)=\sum_j\beta_j\sqrt{\lambda_j}\phi_j(x)$ with independent standard normal coefficients, in a possibly infinite feature space. Conversely, Bayesian linear regression $f(x)=\phi(x)^\top\beta$ on any feature map $\phi$ with a Gaussian prior $\beta\sim\N(0,\Sigma)$ is a Gaussian process with kernel $\phi(x)^\top\Sigma\phi(x')$.
+
+This duality underlies the kernel trick\index{kernel trick}: an algorithm that depends on the data only through inner products can be run in the feature space by replacing inner products with kernel evaluations. Support vector machines\index{support vector machine}, kernel ridge regression\index{ridge regression} and kernel principal components\index{principal components} all use it. The cost is that kernel methods scale as $O(n^3)$ in the number of observations, because of the matrix inverse in \eqref{eq:gpmean}. Random features\index{random features} reverse the trick: approximate the kernel by an explicit finite feature map, for instance $\phi(x)=\sqrt{2/m}\cos(Wx+b)$ with rows of $W$ drawn from the normalized spectral density of a stationary kernel with $k(0)=1$ and entries of $b$ uniform on $[0,2\pi]$, independent of $W$, and run linear methods. The quantile networks\index{quantile network} of Chapter~\ref{ch:gbc} use exactly such random Fourier features, and the double descent\index{double descent} experiment of Chapter~\ref{ch:doubledescent} uses their ReLU analogue.
+
+\section{Neural networks as Gaussian processes}
+
+\citet{neal1996} showed that a one hidden layer network with independent random weights, the output weights having variance inversely proportional to the width, converges to a Gaussian process as the width tends to infinity, by the central limit theorem applied to the sum over hidden units. For ReLU activations the limiting kernel is the arc cosine kernel. The result extends to deep networks, where the kernel is computed layer by layer, and to the training dynamics of wide networks under gradient descent, where the neural tangent kernel governs the evolution of the function. These results explain why very wide networks behave like kernel methods and why they generalize: they implicitly perform kernel regression with a kernel determined by the architecture. They also mark the limits of that explanation, since networks of practical width learn features, changing their effective kernel during training, which a fixed kernel cannot do.
+
+\section{Gaussian processes in AI systems}
+
+Gaussian processes\index{Gaussian process} appear wherever calibrated uncertainty about a smooth function is needed with modest data. They are the surrogate models of Bayesian optimization\index{Bayesian optimization} (Chapter~\ref{ch:bo}), one of the priors on which prior fitted networks\index{prior fitted network} are trained (Chapter~\ref{ch:tabpfn}), the spatial models of geostatistics and environmental science, and the emulators that replace expensive computer simulations in engineering. Particle learning\index{particle learning} for Gaussian process models \citep{gramacy2011} made them sequential: each new observation updates a cloud of particles carrying kernel hyperparameters, inverse kernel matrices updated by partitioned inverse formulas and the response dependent statistics of the predictive distribution, so the model and its hyperparameters are learned online.
+
+\section{Computation}
+
+The exact computations require the Cholesky factor of the $n\times n$ matrix $K+\sigma^2I$, at cost $O(n^3)$ and memory $O(n^2)$. For a few thousand observations this is easy; for millions it is not. The main approximations are inducing point methods, which summarize the data by $m\ll n$ pseudo observations at cost $O(nm^2)$; structured kernel interpolation, which exploits grid structure and fast Fourier transforms; and iterative methods such as conjugate gradients, which need only matrix vector products and run well on graphics processors. Each trades a little accuracy for a large gain in scale. Many inducing point and interpolation methods can be read as exact inference under a modified prior, while conjugate gradients solves the original system to a chosen tolerance.
+
+\subsection*{Toward AGI}
+
+A Gaussian process is the cleanest example of an agent that knows what it does not know. Its posterior variance is what tells a general agent where to gather information next, and it is the engine of the experiment selection in Chapters~\ref{ch:bo} and~\ref{ch:age}.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item A Gaussian process is a prior on functions specified by a mean and a kernel.
+\item Posterior means are linear smoothers that account for correlation among observations.
+\item The marginal likelihood learns kernel hyperparameters and embodies Occam's razor.
+\item Wide neural networks behave like Gaussian processes with architecture determined kernels.
+\end{itemize}
+
+\section*{Notes and further reading}
+The standard reference is the book of \citet{rasmussen2006}, whose chapters on regression and on covariance functions cover the material of this chapter. The infinite width limit is due to \citet{neal1996}. Particle learning for Gaussian processes in sequential design is in \citet{gramacy2011}. Random feature approximations connect Gaussian processes to the random features used in Chapters~\ref{ch:gbc} and \ref{ch:doubledescent}.
+
+\begin{exercises}
+\item Derive the posterior mean and covariance \eqref{eq:gpmean} and \eqref{eq:gpcov} from the formula for conditioning a multivariate normal.
+\item Show that the sum and the product of two kernels are kernels.
+\item Differentiate the log marginal likelihood \eqref{eq:gplml} with respect to the length scale and implement gradient ascent.
+\item Show that Bayesian linear regression with prior $\beta\sim\N(0,\Sigma)$ on features $\phi(x)$ is a Gaussian process with kernel $\phi(x)^\top\Sigma\phi(x')$.
+\item Approximate the squared exponential kernel with $m$ random Fourier features and plot the maximum kernel error against $m$.
+\item Compute the limiting kernel, as the width $m\to\infty$, of a one hidden layer ReLU network with standard normal weights and biases whose sum over hidden units is scaled by $m^{-1/2}$.
+\end{exercises}

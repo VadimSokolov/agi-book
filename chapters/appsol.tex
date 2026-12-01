@@ -1,0 +1,115 @@
+\chapter{Hints and Solutions to Selected Exercises}\label{app:sol}
+
+\newcommand{\sol}[2]{\par\medskip\noindent\textsc{Chapter~\ref{#1}, Exercise #2.}\enspace}
+
+\sol{ch:intro}{1} With a Beta$(1,1)$ prior the posterior mean is $(h+1)/(n+2) = \frac{2}{n+2}\cdot\frac12 + \frac{n}{n+2}\cdot\frac hn$. The prior mean receives weight $2/(n+2)$, as if the prior were worth two observations, and the sample proportion receives weight $n/(n+2)$.
+
+\sol{ch:intro}{3} The posterior expected loss $\E[(a-\theta)^2\mid y]=(a-\E[\theta\mid y])^2+\operatorname{Var}(\theta\mid y)$ is minimized at the posterior mean. For absolute loss, the derivative of $\E|a-\theta|$ is $\Prob(\theta<a)-\Prob(\theta>a)$, which vanishes at the median. The posterior mode is the limit of the Bayes action under the zero one utility $-\mathbb{1}\{|a-\theta|>\epsilon\}$ as $\epsilon\to0$, for a continuous posterior density with a unique mode.
+
+\sol{ch:intro}{5} We need $(N_c/N')^{0.076} = 0.9\,(N_c/N)^{0.076}$, so $N'/N = 0.9^{-1/0.076}\approx 4.0$. A ten percent reduction in loss requires roughly four times as many parameters, which illustrates how expensive progress along a power law is.
+
+\sol{ch:agi}{3} We need $p^n=\tfrac12$, so $p=2^{-1/n}$: $0.933$ for $n=10$, $0.9931$ for $n=100$ and $0.99931$ for $n=1000$. With one verified retry a step fails with probability $(1-p)^2$, so $1-p=(1-2^{-1/n})^{1/2}$ and the required $p$ falls to $0.741$, $0.917$ and $0.974$. A single retry multiplies the tolerable failure probability per attempt by about $3.9$, $12$ and $38$.
+
+\sol{ch:bayes}{3} Setting $G'(\omega)=pb/(1+b\omega)-(1-p)/(1-\omega)=0$ gives $\omega^\star=p-(1-p)/b$. Expanding $G$ to second order around zero for a small edge $\mu=pb-(1-p)$ gives $G(\omega)\approx\mu\omega-\frac{s^2}2\omega^2$ with $s^2\approx b$, a parabola that vanishes at $0$ and at $2\omega^\star$. Betting twice Kelly gives approximately zero growth, and betting more than about twice Kelly gives negative growth.
+
+\sol{ch:bayes}{4} Differentiate $m(y)=\int\phi_\sigma(y-\theta)p(\theta)d\theta$ under the integral: $m'(y)=\int\frac{\theta-y}{\sigma^2}\phi_\sigma(y-\theta)p(\theta)d\theta$, so $m'(y)/m(y)=(\E[\theta\mid y]-y)/\sigma^2$, which rearranges to Tweedie's formula.
+
+\sol{ch:kolmogorov}{1} On the positive orthant $x_1x_2x_3=\exp(\log x_1+\log x_2+\log x_3)$, one outer function. On all of $\R^3$, the identity $24x_1x_2x_3 = \sum_{\epsilon\in\{\pm1\}^2}\epsilon_1\epsilon_2(x_1+\epsilon_1x_2+\epsilon_2x_3)^3$ writes the product as four cubes of linear forms.
+
+\sol{ch:kolmogorov}{3} Let $t_1<\dots<t_k$ be the breakpoints, $c_j$ the change in slope at $t_j$, and $s_0$ and $s_1$ the slopes to the left and right of $t_1$. Then $f(x)=f(t_1)+s_1(x-t_1)_+-s_0(t_1-x)_++\sum_{j=2}^kc_j(x-t_j)_+$, which uses $k+1$ units and an output bias. With $k=0$, a nonconstant affine function on $\R$ needs two units.
+
+\sol{ch:dlbayes}{2} With $\delta_j\sim\text{Bernoulli}(p)$, $\E[X(\delta\odot w)]=pXw$ and $\operatorname{Var}$ of the $i$th fitted value is $p(1-p)\sum_jx_{ij}^2w_j^2$. Summing the expected squared residuals gives $\|y-pXw\|^2+p(1-p)\sum_jw_j^2\|x_j\|^2$. With columns of equal norm $c$, writing $\beta=pw$ gives the ridge objective $\|y-X\beta\|^2+\frac{1-p}{p}c^2\|\beta\|^2$.
+
+\sol{ch:dlbayes}{5} Gradient descent on $\frac12\|y-X\beta\|^2$ from zero with step $\eta$ gives, in the singular value basis, the coefficient $(1-(1-\eta d_j^2)^t)\,u_j^\top y/d_j$. Ridge gives $\frac{d_j^2}{d_j^2+\lambda}u_j^\top y/d_j$. The two filter factors agree to first order for small $\eta td_j^2$ when $\lambda=1/(\eta t)$, and both switch from small to near one at the same scale $d_j^2\approx1/(\eta t)$.
+
+\sol{ch:regularization}{2} If $\lambda$ is half Cauchy, $\lambda^2$ has density proportional to $(\lambda^2)^{-1/2}(1+\lambda^2)^{-1}$. With $\kappa=1/(1+\lambda^2)$, $\lambda^2=(1-\kappa)/\kappa$ and $|d\lambda^2/d\kappa|=\kappa^{-2}$. Substituting gives a density proportional to $\kappa^{-1/2}(1-\kappa)^{-1/2}$, the Beta$(\frac12,\frac12)$ density.
+
+\sol{ch:regularization}{3} The Laplace density $\frac{1}{2b}e^{-|x|/b}$ equals $\int_0^\infty\phi(x;0,v)\frac{1}{2b^2}e^{-v/(2b^2)}dv$, an exponential mixture of normal variances. EM computes $\E[1/v\mid\beta_j]=1/(b|\beta_j|)$ for $\beta_j\ne0$ and then solves a ridge problem with these weights, which is iteratively reweighted least squares for the lasso.
+
+\sol{ch:gp}{1} Stack the training outputs and the test values; they are jointly normal with covariance blocks $K+\sigma^2I$, $K_\ast^\top$ and $K_{\ast\ast}$. The conditioning formula of Appendix~\ref{app:math} gives the posterior mean and covariance directly.
+
+\sol{ch:gp}{4} With $f(x)=\phi(x)^\top\beta$ and $\beta\sim\N(0,\Sigma)$, any finite vector of function values is a linear transformation of $\beta$ and hence normal, with covariance $\operatorname{Cov}(f(x),f(x'))=\phi(x)^\top\Sigma\phi(x')$.
+
+\sol{ch:proximal}{1} Minimizing $\lambda|x|+\frac\gamma2x^2+\frac12(x-v)^2$ gives, for $x\ne0$, $x(1+\gamma)=v-\lambda\operatorname{sign}(x)$. Hence $\prox(v)=S_\lambda(v)/(1+\gamma)$, soft thresholding followed by uniform shrinkage.
+
+\sol{ch:proximal}{3} For a step size $0<\eta\le1/L$, the Lipschitz gradient bound gives $f(x)\le f(x_k)+\nabla f(x_k)^\top(x-x_k)+\frac{1}{2\eta}\|x-x_k\|^2$. The proximal gradient step minimizes the right side plus $g(x)$, and the minimum is at most the value at $x=x_k$, which is $F(x_k)$. So $F(x_{k+1})\le F(x_k)$.
+
+\sol{ch:augmentation}{1} The Laplace transform of $\frac1{2\pi^2}\sum_kg_k/(k-\frac12)^2$ is $\prod_k(1+\frac{t}{2\pi^2(k-1/2)^2})^{-b}$, which equals $\cosh^{-b}(\sqrt{t/2})$ by the product formula $\cosh z=\prod_k(1+\frac{4z^2}{\pi^2(2k-1)^2})$. Set $t=\psi^2/2$ and multiply by $2^{-b}e^{(a-b/2)\psi}$ to recover $e^{a\psi}/(1+e^\psi)^b$.
+
+\sol{ch:augmentation}{2} Differentiate the log Laplace transform: $\E[\omega]=-\frac{d}{dt}\log\E[e^{-\omega t}]$ at the tilt. For PG$(b,c)$ the transform is $\cosh^b(c/2)/\cosh^b(\sqrt{c^2/4+t/2})$, and differentiating at $t=0$ gives $\frac{b}{2c}\tanh(c/2)$. Since $\tanh(c/2)/2=\sigma(c)-\sigma(0)$ with $\sigma(\psi)=(1+e^{-\psi})^{-1}$, the mean divided by $b$ is the chord slope of $\sigma$ between $0$ and $c$, and it tends to $\sigma'(0)=1/4$ as $c\to0$.
+
+\sol{ch:fastcompute}{1} The weight is $\tanh(z/2)/(2z)$. As $z\to0$, $\tanh(z/2)\approx z/2$ so the weight tends to $1/4$. It is even in $z$ and positive, the bound $1/4$ follows directly from $0<\tanh(u)\le u$ for $u>0$, and it tends to zero like $1/(2|z|)$. So it lies in $(0,1/4]$.
+
+\sol{ch:fastcompute}{4} The Student $t$ likelihood is a scale mixture with $v\sim\text{IG}(\nu/2,\nu/2)$. The posterior of $1/v$ given a residual $r$ (scaled by $\sigma$) is Gamma$((\nu+1)/2,(\nu+r^2)/2)$ with mean $(\nu+1)/(\nu+r^2)$, which is the classical IRLS weight.
+
+\sol{ch:optsim}{1} For any neighborhood $U$ of the maximizer, $H\le H(x^\star)-\delta$ outside $U$ for some $\delta>0$, while $H\ge H(x^\star)-\delta/2$ on a smaller neighborhood $V$ of positive measure. Then $\pi_\lambda(U^c)/\pi_\lambda(V)\le\frac{|\mathcal{X}|}{|V|}e^{-\lambda\delta/2}\to0$.
+
+\sol{ch:optsim}{3} Integrate out $\theta_1,\dots,\theta_J$: each factor contributes $\int U(d,\theta)p(\theta\mid y)d\theta=\bar U(d)$, so the marginal is $\bar U(d)^J$. If $U$ can be negative but is bounded below, add a constant to make it positive, which does not change the maximizer; if $U$ is unbounded below, as for exponential utility with normal returns, no constant shift works.
+
+\sol{ch:sgd}{1} The recursion $\theta_{t+1}=(1-\eta a)\theta_t-\eta\epsilon_t$ has stationary variance $\eta^2\sigma^2/(1-(1-\eta a)^2)=\eta\sigma^2/(a(2-\eta a))\approx\eta\sigma^2/(2a)$ for small $\eta a$. A Gaussian posterior with likelihood curvature $a$ and a flat prior has variance $1/a$, so the stationary variance matches it exactly when $\eta(\sigma^2+a)=2$, or when $\eta\sigma^2\approx2$ for small $\eta a$, a statement about the right learning rate for sampling.
+
+\sol{ch:vi}{2} For a Gaussian target $\N(\mu,\Sigma)$ and a factorized Gaussian $q$, the reverse KL is minimized with means $\mu$ and precisions $(\Sigma^{-1})_{jj}$. Since $(\Sigma^{-1})_{jj}\ge1/\Sigma_{jj}$ by the Cauchy Schwarz inequality, the variational variances are no larger than the true marginal variances, with equality for coordinate $j$ exactly when $\Sigma_{jk}=0$ for all $k\ne j$.
+
+\sol{ch:vertical}{1} Write $Z=\int L\,d\pi=\int\int_0^\infty\mathbb{1}\{\lambda<L(\theta)\}\,d\lambda\,d\pi(\theta)$ and exchange the order of integration by Tonelli's theorem (the integrand is nonnegative) to get $\int_0^\infty\pi(L>\lambda)d\lambda$. For the second form, $\lambda<L(u)$ exactly when $u<X(\lambda)$, because $X$ is nonincreasing and right continuous, so integrating the indicator of this set in both orders gives $\int_0^1L(u)\,du=\int_0^\infty X(\lambda)\,d\lambda$.
+
+\sol{ch:particle}{2} The predictive resampling weights are proportional to $p(y_{t+1}\mid x_t^{(i)})$. Propagating from $p(x_{t+1}\mid x_t,y_{t+1})$ after resampling produces draws from $\sum_iw_i\,p(x_{t+1}\mid x_t^{(i)},y_{t+1})$, which by Bayes' rule is the filtering distribution $p(x_{t+1}\mid y_{1:t+1})$ under the particle approximation of $p(x_t\mid y_{1:t})$.
+
+\sol{ch:bo}{1} With $f(x)\sim\N(\mu,\sigma^2)$ and $z=(\mu-f^+)/\sigma$, $\E[(f-f^+)_+]=\int_{-z}^\infty\sigma(u+z)\phi(u)du=\sigma(z\Phi(z)+\phi(z))$.
+
+\sol{ch:gbc}{1} The function $q\mapsto\E[\rho_\tau(\theta-q)]$ is convex, with left derivative $\Prob(\theta<q)-\tau$ and right derivative $\Prob(\theta\le q)-\tau$. A convex function is minimized exactly where its left derivative is at most zero and its right derivative at least zero, which is the condition $\Prob(\theta<q)\le\tau\le\Prob(\theta\le q)$.
+
+\sol{ch:diffusion}{2} The loss is $\E\|s_\theta(X_t)-\nabla_{x_t}\log p(x_t\mid x_0)\|^2$ up to the weighting. Its minimizer over functions of $X_t$ is the conditional expectation $\E[\nabla\log p(X_t\mid X_0)\mid X_t]$, which equals $\nabla\log p_t(X_t)$ because $\nabla p_t(x)=\int\nabla_x p(x\mid x_0)p(x_0)dx_0$.
+
+\sol{ch:wbb}{1} If $w_i$ are independent Exponential$(1)$ and $S=\sum w_i$, then $w/S$ is Dirichlet$(1,\dots,1)$ and is independent of $S$. Without the prior term, multiplying every weight by $1/S$ does not change the maximizer of $\sum w_i\log p(y_i\mid\theta)$.
+
+\sol{ch:doubledescent}{2} The ridge solution is $V\operatorname{diag}(d_j/(d_j^2+\lambda))U^\top y$. As $\lambda\to0$ the factors tend to $1/d_j$ for $d_j>0$ and to $0$ for $d_j=0$, which is $VD^+U^\top y$, the minimum norm least squares solution.
+
+\sol{ch:kgam}{1} The prediction is $\sum_q\sum_kc_{qk}B_k(z_q(x))$, linear in the $QK$ coefficients $c_{qk}$. With a quadratic roughness penalty the training problem is penalized least squares, that is a generalized ridge regression on the design matrix of spline basis evaluations.
+
+\sol{ch:transformers}{1} With a full covariance kernel $\exp(-\frac12(q-k)^\top\Sigma^{-1}(q-k))$, expand the quadratic and drop the factor depending only on $q$. The scores become $q^\top\Sigma^{-1}k-\frac12k^\top\Sigma^{-1}k$, so one can take $W_K=\Sigma^{-1/2}$ and $W_Q=\Sigma^{-1/2}$ applied to the same input embedding, plus a key dependent bias. The $1/\sqrt{d_k}$ scaling of the attention formula is absorbed into the projections.
+
+\sol{ch:transformers}{3} Linear attention outputs $\sum_s(x^\top W x_s)y_s=x^\top W\sum_sx_sy_s$. One gradient step from $\beta=0$ on $\frac12\sum_s(y_s-\beta^\top x_s)^2$ with step $\eta$ gives $\beta=\eta\sum_sx_sy_s$, and the prediction $x^\top\beta$ matches with $W=\eta I$.
+
+\sol{ch:hopfield}{1} Changing $s_i$ to $\operatorname{sign}(h_i)$ with $h_i=\sum_jW_{ij}s_j$, and $s_i^{\text{new}}=+1$ when $h_i=0$, changes the energy by $-(s_i^{\text{new}}-s_i^{\text{old}})h_i\le0$, using symmetry and zero diagonal.
+
+\sol{ch:rnn}{2} The steady state prior variance $P$ satisfies $P=a^2P(1-K)+q$ with $K=P/(P+r)$. For the local level model with $a=1$, $P=\frac{q+\sqrt{q^2+4qr}}{2}$ and $K=P/(P+r)$.
+
+\sol{ch:lm}{2} With counts $n_k$ and a symmetric Dirichlet$(\alpha)$ prior, the posterior is Dirichlet$(\alpha+n_k)$ with mean $(n_k+\alpha)/(n+V\alpha)$, which is additive smoothing.
+
+\sol{ch:moe}{2} If the $f_k$ and $P_k$ are similarly ordered, Chebyshev's sum inequality gives $\frac1E\sum_kf_kP_k\ge\big(\frac1E\sum_kf_k\big)\big(\frac1E\sum_kP_k\big)=1/E^2$, so $E\sum_kf_kP_k\ge1$, with equality at uniform routing. Without the ordering the bound fails: two experts and three tokens whose first expert probabilities are $0.6,0.6,0.1$ give $f=(2/3,1/3)$, $P=(13/30,17/30)$ and loss $43/45<1$.
+
+\sol{ch:dp}{1} For value functions $V,W$, $|TV(s)-TW(s)|\le\max_a\gamma\sum_{s'}p(s'\mid s,a)|V(s')-W(s')|\le\gamma\|V-W\|_\infty$, using $|\max_af_a-\max_ag_a|\le\max_a|f_a-g_a|$.
+
+\sol{ch:rl}{1} For every $a$, $f(a)\le g(a)+\max_{a'}|f(a')-g(a')|$. Maximize over $a$ on both sides to get $\max f\le\max g+\max|f-g|$, and exchange the roles of $f$ and $g$.
+
+\sol{ch:rl}{4} The gradient of $f$ is the vector of tilted probabilities $\pi_x(a)\propto\pi_{\text{ref}}(a)e^{x_a/\beta}$, which is nonnegative and sums to one. By the mean value theorem $f(x)-f(y)=\sum_a\pi_z(a)(x_a-y_a)$ for some $z$ on the segment, a weighted average of the differences, so $|f(x)-f(y)|\le\max_a|x_a-y_a|$. Composing with the map $V\mapsto r+\gamma\E V$, which shrinks supremum distances by $\gamma$, gives the contraction.
+
+\sol{ch:rl}{6} Differentiating $\log\pi_\theta(a)=\theta_a-\log\sum_be^{\theta_b}$ gives $\mathbb{1}\{a=j\}-\pi_\theta(j)$. Write $g$ for the score vector and $x$ for the reward. The estimator $(x-b)g$ has a mean that does not depend on $b$, so minimizing its variance is minimizing $\E[(x-b)^2\|g\|^2]$, a quadratic in $b$ with minimizer $b^\star=\E[x\|g\|^2]/\E[\|g\|^2]$. This is an average reward weighted by the squared length of the score, and it is close to the plain average when $\|g\|$ varies little.
+
+\sol{ch:alphazero}{1} A normal likelihood for $z$ with mean $v_\theta(s)$ and variance one half contributes $(z-v_\theta)^2$; a multinomial observation of the visit proportions $\pi$ with probabilities $p_\theta$ contributes $-\sum_a\pi_a\log p_{\theta,a}$; a Gaussian prior on $\theta$ with precision $2c$ contributes the weight decay $c\|\theta\|^2$. The sum is the AlphaZero loss up to an additive constant.
+
+\sol{ch:go}{3} For rewards in $[0,1]$, Hoeffding's inequality gives $\Prob(\bar X_a-\mu_a\le-\epsilon)\le e^{-2N_a\epsilon^2}$. Setting the right side to $t^{-4}$ gives $\epsilon=\sqrt{2\log t/N_a}$, the UCB1 bonus with $c=\sqrt2$ and $t=N$.
+
+\sol{ch:selfplay}{2} A brute force enumeration of all positions reachable from the empty board by legal play, stopping at wins, gives 5478 distinct positions, including the empty board.
+
+\sol{ch:rlhf}{1} Maximize $\sum_y\pi(y)r(y)-\beta\sum_y\pi(y)\log(\pi(y)/\pi_{\text{ref}}(y))$ subject to $\sum_y\pi(y)=1$. The stationarity condition $r(y)-\beta\log(\pi(y)/\pi_{\text{ref}}(y))-\beta-\nu=0$ gives $\pi\propto\pi_{\text{ref}}e^{r/\beta}$.
+
+\sol{ch:rlhf}{3} Substitute $r(y)=\beta\log(\pi(y)/\pi_{\text{ref}}(y))+\beta\log Z$ into $\sigma(r(y_w)-r(y_l))$. The $\beta\log Z$ terms cancel in the difference, leaving the DPO loss.
+
+\sol{ch:verify}{3} The prior odds are $0.25$ and each pass multiplies them by $\alpha/\zeta=9.5$. A posterior of $0.99$ is odds of 99, and $0.25\times9.5^k\ge99$ first holds at $k=3$, where the odds are 214 and the posterior is $0.995$. A single failure multiplies the odds by $(1-\alpha)/(1-\zeta)=0.056$, which takes the prior odds of $0.25$ down to $0.014$, a posterior of $0.014$. With a sensitive verifier one failure outweighs a pass.
+
+\sol{ch:verify}{5} Candidates are independent and identically distributed, so the first one to pass is a draw from the law of a candidate conditioned on passing. If the verifier accepts every correct answer it is correct with probability $p/\{p+(1-p)\zeta\}$, whatever $k$. More candidates raise the chance that something passes and do nothing for the chance that what passes is right. Only a better verifier does that.
+
+\sol{ch:verify}{6} The number of candidates until the first success is geometric with mean $1/p$, so the expected cost is $(c_g+c_v)/p$, which is 12 in the example, and the problem is solved with probability one. The batch optimum spends $21\times1.2=25.2$ and succeeds with probability $1-0.9^{21}=0.89$. When candidates can be checked as they arrive, generating up to $k$ of them and stopping at the first success has the success probability of a batch of $k$ at no greater expected cost $(c_g+c_v)\{1-(1-p)^k\}/p$, so it dominates every batch, and continuing until success is optimal whenever $Wp>c_g+c_v$.
+
+\sol{ch:rsi}{1} Take $C(0)>0$ and $a,b>0$. Put $u=C^{1-k}$. Then $du/dt=(1-k)(a-bu)$, a linear equation with solution $u(t)=a/b+(u_0-a/b)e^{-(1-k)bt}$, which converges to $a/b$. So $C\to(a/b)^{1/(1-k)}$: with depreciation and diminishing returns the loop settles at a finite level.
+
+\sol{ch:rsi}{6} With the unbiased estimate, $v_t=v_{t-1}W_t$ where $W_t=\chi^2_{n-1}/(n-1)$ has mean one, so $\E[v_t]=v_0$. But $\log v_t$ is a random walk with increments $\log W_t$, and $\E\log W_t<\log\E W_t=0$ by Jensen's inequality, so $\log v_t\to-\infty$ almost surely by the law of large numbers, and hence $v_t\to0$ almost surely. A positive martingale can keep its mean and still vanish: the mean is carried by ever rarer runs.
+
+\sol{ch:finance}{2} With growth $G(\omega)\approx\mu\omega-\frac{s^2}2\omega^2$, the Kelly fraction is $\mu/s^2$ with growth $\mu^2/(2s^2)$. At half Kelly the growth is $\frac\mu2\cdot\frac{\mu}{s^2}-\frac{s^2}{2}\frac{\mu^2}{4s^4}=\frac{3}{4}\cdot\frac{\mu^2}{2s^2}$.
+
+\sol{ch:science}{3} Energy conservation gives $\dot\theta^2=\frac{2g}{L}(\cos\theta-\cos\theta_0)$. The period is $4\int_0^{\theta_0}d\theta/|\dot\theta|$, and the substitution $\sin(\theta/2)=\sin(\theta_0/2)\sin\phi$ reduces it to $4\sqrt{L/g}\,K(\sin^2(\theta_0/2))$.
+
+\sol{ch:age}{3} The stack is normal with variance $\sigma^2=\sum_i\sigma_i^2$, so the yield is $2\Phi(T/\sigma)-1$. Since $\partial\sigma/\partial\sigma_i=\sigma_i/\sigma$, the derivative of the yield with respect to $\sigma_i$ is $-2\phi(T/\sigma)\,T\sigma_i/\sigma^3$, proportional to $-\sigma_i$. After the loosest part, with $\sigma_2=0.030$, the next best lever is the fourth, with $\sigma_4=0.025$, which gives the largest marginal gain per unit reduction in standard deviation among the remaining parts.
+
+\sol{ch:research}{2} Under the logistic model the log likelihood of a result $s$ is $s\log p+(1-s)\log(1-p)$ with $p=\sigma((R-R_{\text{opp}})\log(10)/400)$. The gradient of the log loss in $R$ is $-(\log(10)/400)(s-p)$, so a gradient step of size $400K/\log(10)$ is the Elo update $R\leftarrow R+K(s-p)$.

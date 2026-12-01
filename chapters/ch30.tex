@@ -1,0 +1,57 @@
+\chapter{Open Problems}\label{ch:open}
+
+We close with problems that we believe are important, tractable and connected to the themes of this book. Each is stated briefly, with a pointer to the chapter where its background is developed.
+
+\section{Algorithms}
+
+\emph{1. Acceleration for latent variable optimizers.} Scale mixture EM with Nesterov extrapolation converges fast in practice (Chapter~\ref{ch:fastcompute}), but a proof of an $O(1/t^2)$ rate in the objective gap, for a stated model class and with or without the extrapolation safeguard, with adaptive, model determined curvature is open. A proof would put SM EM on the same footing as accelerated first order methods and would clarify when the safeguard is needed.
+
+\emph{2. Stochastic SM EM.} The M step solves a linear system with the full data (Chapter~\ref{ch:fastcompute}). A minibatch version that preserves the monotonicity of EM in expectation, and scales to data sets that do not fit in memory, would make learning rate free optimization available for large problems.
+
+\emph{3. Mixing of vertical likelihood ladders.} Counting $N$ queens by split sampling works empirically (Chapter~\ref{ch:vertical}). Polynomial bounds on the mixing times of the restricted chains at each energy level would give a fully polynomial randomized approximation scheme, a result in the tradition of random polynomial time sampling of log concave densities.
+
+\emph{4. Optimization by sampling in deep learning.} Constant step SGD samples a stationary distribution whose temperature is set by the learning rate and batch size (Chapter~\ref{ch:sgd}). A precise characterization of this distribution for overparameterized networks, beyond the quadratic approximation, would explain which minima SGD selects.
+
+\section{Learning}
+
+\emph{5. Priors for amortized inference.} Prior fitted networks are only as good as their prior (Chapter~\ref{ch:tabpfn}). What is the right prior over tabular data generating processes, and how can it be checked against the data sets that arise in practice? A principled answer would combine structural causal models, heavy tails and heterogeneity.
+
+\emph{6. Calibration of generative posteriors.} GBC delivers posterior draws by regression (Chapter~\ref{ch:gbc}). Finite sample guarantees on the calibration of posterior draws from the learned quantile functions, both over prior predictive simulations and at fixed data, in terms of the number of simulations and the capacity of the network, are largely missing.
+
+\emph{7. Double descent with global local priors.} With a horseshoe prior on the outer weights of a random features model, does the prediction risk curve remain monotone in the number of features, and what is the limiting risk in the proportional regime (Chapter~\ref{ch:doubledescent})?
+
+\section{Architectures}
+
+\emph{8. Optimal Kolmogorov embeddings.} For KGAM networks (Chapter~\ref{ch:kgam}), what smooth inner function, and what minimum number of embedding coordinates, attain a given worst case error in a stated norm for a function class of given smoothness and dimension? Can quasi random mixing weights guarantee separation?
+
+\emph{9. Attention as local polynomial regression.} If attention is Nadaraya Watson (Chapter~\ref{ch:transformers}), local linear regression should remove its leading boundary bias, and \citet{zuo2025lla} have built such a local linear attention layer for test time regression. When does it reduce the boundary bias of learned query and key representations, and does it improve in context learning at matched compute?
+
+\emph{10. Bayesian routing in mixtures of experts.} Can load balancing be derived as posterior inference under a Dirichlet prior on routing proportions (Chapter~\ref{ch:moe}), and can routing uncertainty be used at inference time to quantify predictive uncertainty in large language models?
+
+\section{Games and decisions}
+
+\emph{11. Search with calibrated priors.} Policy networks can assign low prior probability to winning moves (Chapter~\ref{ch:alphazero}). Can the exploration term in PUCT be derived from a posterior over the policy, so that the search explores more where the network is uncertain rather than where it is confident? Plaskett's puzzle is a natural test.
+
+\emph{12. Thompson sampling in trees.} Thompson sampling is near optimal for bandits (Chapter~\ref{ch:go}). Its extension to tree search, with posterior sampling of values at every node, lacks a regret analysis comparable to that of UCB for bandits.
+
+\emph{13. Expected utility for language models.} Standard decoding samples from the model or maximizes probability, not utility (Chapter~\ref{ch:lm}). Minimum Bayes risk decoding \citep{kumar2004} estimates the Bayes action of equation \eqref{eq:bayesaction} under the model's predictive distribution, but with a generic similarity as the utility. A decoder whose utility reflects the individual user's goals, elicited cheaply and optimized efficiently, would connect generative AI fully to decision theory.
+
+\section{Toward AGI}
+
+\emph{14. The prior of a trained model.} A large network trained on many tasks behaves like a Bayes mixture (Chapters~\ref{ch:agi} and~\ref{ch:tabpfn}). Characterize the prior over environments that a given architecture and corpus induce, and bound the weight it gives to an environment outside the corpus, so that Proposition~\ref{prop:agiregret} becomes a usable guarantee.
+
+\emph{15. Compounding error over long horizons.} Corollary~\ref{cor:rlgreedy} amplifies value errors by $2\gamma/(1-\gamma)$. Proposition~\ref{prop:verhorizon} settles the case of exact checks on separable steps. Find conditions on a fallible verifier, its cost and its error rates, under which interleaving checks with actions makes the success probability of an $n$ step task decay polynomially and not geometrically in $n$.
+
+\emph{16. Learning against a fallible verifier.} Training on a verifier with false pass rate $\zeta$ raises the false pass rate of the trained policy (Chapter~\ref{ch:verify}). Give a rate for this degradation in terms of the capacity of the policy, and a schedule of held out or higher fidelity checks that provably controls it.
+
+\emph{17. The allocation of verification.} Formulate the choice among cheap and expensive checks as a Markov decision process and characterize the optimal policy. For the artificial general engineer (Chapter~\ref{ch:age}) this is the question of when to run the solver and when to order the test.
+
+\emph{18. Operators with error bars.} Neural operators give point predictions of fields (Chapter~\ref{ch:age}). A posterior over operators that is calibrated in the tail, where failures occur, would make learned surrogates admissible in reliability calculations.
+
+\emph{19. The rate of recursive self improvement.} Proposition~\ref{prop:rsigain} gives the gain of one generation under a noisy evaluator. Characterize the long run rate when the evaluator is itself improved by the loop, and find conditions under which the returns exponent of Proposition~\ref{prop:rsigrowth} exceeds one. We conjecture that with a verifier of fixed cost per check it cannot.
+
+\emph{20. Human verification at scale.} Proposition~\ref{prop:verhv} needs error rates that are constant across problems and answers within each correctness class. Design protocols, and tests of them, under which this holds for answers produced by a system that is more persuasive than its verifiers.
+
+\section{A closing remark}
+
+Each of these problems sits at the meeting point of an algorithm, a learning principle and an architecture. That is no accident. The lesson of the last decade is that progress in AI comes from combining the three, and the lesson of the last century is that probability and decision theory provide the language in which to combine them. We hope this book helps its readers to speak that language fluently.

@@ -1,0 +1,64 @@
+\chapter{Associative Memory and Hopfield Networks}\label{ch:hopfield}
+
+\section{Memory as energy minimization}
+
+How can a network store patterns and retrieve one from a corrupted cue? \citet{hopfield1982} answered with a network of $N$ binary neurons $s_i\in\{-1,+1\}$, symmetric weights $W_{ij}$, and the energy
+\begin{equation}
+E(s) = -\tfrac12\sum_{i\ne j}W_{ij}s_is_j.
+\end{equation}
+Asynchronous updates $s_i\leftarrow\operatorname{sign}(\sum_{j\ne i}W_{ij}s_j)$, with ties set to $+1$, never increase the energy, so the network descends to a local minimum. To store patterns $\xi^1,\dots,\xi^P\in\{-1,+1\}^N$, use the Hebbian rule $W_{ij}=\frac1N\sum_\mu\xi_i^\mu\xi_j^\mu$ for $i\ne j$ and $W_{ii}=0$, which for random patterns makes each stored pattern, with high probability, a local minimum when the number of patterns is not too large. A corrupted pattern then rolls downhill to the stored one. Figure~\ref{fig:hopenergy} shows the energy falling over sweeps and settling, for three memory loads.
+
+\figw{chhop_energy}{Energy of a Hopfield network under asynchronous updates, starting from a corrupted stored pattern.}{fig:hopenergy}{0.9}
+
+The Hopfield network\index{Hopfield network} is the Ising model of statistical physics with couplings set by learning, and its stochastic version, the Boltzmann machine\index{Boltzmann machine}, samples from $p(s)\propto e^{-E(s)/T}$ at temperature $T>0$. This connects memory to the optimization by simulation of Chapter~\ref{ch:optsim}: retrieval is annealing to a low energy state.
+
+\section{Capacity}
+
+Each stored pattern contributes crosstalk to the local field of every other pattern. With $P$ random patterns, the crosstalk at a neuron is a sum of about $PN$ random terms of size $1/N$, with standard deviation $\sqrt{P/N}$. Retrieval works while this noise is small compared with the signal of size one. A replica calculation by Amit, Gutfreund and Sompolinsky \citeyearpar{amit1985} showed that retrieval breaks down abruptly at $P\approx0.138N$. Figure~\ref{fig:hopcap} simulates a network of 200 neurons with cues in which 15 percent of bits are flipped: recall is essentially perfect up to a load near 0.14 and degrades rapidly beyond it. Classical Hopfield networks\index{Hopfield network} therefore store only a linear number of patterns in the number of neurons, a severe limitation.
+
+\fig{chhop_capacity}{Fraction of bits correctly recalled against the number of stored patterns per neuron, for a 200 neuron Hopfield network.}{fig:hopcap}
+
+\section{Modern Hopfield networks are attention}
+
+\citet{ramsauer2021} introduced continuous Hopfield networks with an energy built from a log sum exp,
+\begin{equation}
+E(q) = -\beta^{-1}\log\sum_{\mu=1}^P\exp\big(\beta\,\xi^{\mu\top}q\big) + \tfrac12\|q\|^2 + \text{constant},
+\end{equation}
+whose one step update is
+\begin{equation}
+q^{\text{new}} = \sum_\mu \softmax\big(\beta\,\Xi^\top q\big)_\mu\,\xi^\mu,
+\end{equation}
+where $\beta>0$ and $\Xi$ is the matrix whose columns are the stored patterns. This is exactly softmax attention\index{attention} with the query $q$, keys and values both equal to the stored patterns, and inverse temperature\index{temperature} $\beta$. The storage capacity of these networks is exponential in the dimension, and, for well separated patterns and large $\beta$, retrieval typically converges in one step. The paper's title, \emph{Hopfield networks is all you need}, echoes the transformer\index{transformer} paper and makes the point that every attention layer is a modern associative memory\index{associative memory}.
+
+Figure~\ref{fig:hopmodern} stores 200 random unit vectors in 64 dimensions and retrieves them from noisy queries with four inverse temperatures\index{temperature}. At low $\beta$ the softmax is too flat, the output is an average of many patterns, and retrieval fails even without noise: at $\beta=1$ the rule retrieves the correct pattern in only 24 of 40 trials at zero query noise. At moderate and high $\beta$ retrieval is perfect for small noise and degrades gracefully as the noise grows. The inverse temperature is the inverse squared bandwidth\index{bandwidth} $1/h^2$ of the kernel smoother\index{kernel smoother} in Chapter~\ref{ch:transformers}, seen now as a memory parameter: high $\beta$ means sharp, nearest neighbor retrieval; low $\beta$ means blending.
+
+\fig{chhop_modern}{Retrieval accuracy of a modern Hopfield network, equivalently softmax attention, against query noise for four inverse temperatures.}{fig:hopmodern}
+
+\section{Memory in large models}
+
+Associative memory\index{associative memory} gives a unified picture of where knowledge lives in a transformer\index{transformer}. Attention\index{attention} over the context is a memory that is written at inference time: the keys and values are projections of the representations of the prompt tokens. The feedforward layers are a memory written at training time: their first layer weights act as keys and their second layer weights as values (Chapter~\ref{ch:transformers}). Mixture of experts\index{mixture of experts} layers (Chapter~\ref{ch:moe}) partition that memory and retrieve only the experts selected by the router. Retrieval augmented generation adds an external memory, a database of documents searched by embedding similarity, which is again an associative memory with a kernel defined by inner products. Kolmogorov GAM networks\index{Kolmogorov GAM network} (Chapter~\ref{ch:kgam}) propose a different implementation of the same function, storing a dictionary in the outer functions of an additive model.
+
+The statistical lesson is that memory and smoothing are the same operation at different temperatures\index{temperature}. A memory that retrieves one item is a nearest neighbor rule; a memory that blends is a kernel smoother\index{kernel smoother}; a memory that generalizes is a regression. Choosing the temperature is choosing where on this spectrum a model sits.
+
+\subsection*{Toward AGI}
+
+A general agent needs memory that is addressed by content. Modern Hopfield networks show that attention is such a memory, with a capacity that can be computed, so that retrieval and reasoning share a single mechanism.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Hopfield networks store patterns as minima of an energy.
+\item Classical capacity is about 0.138 patterns per neuron.
+\item Modern Hopfield networks have exponential capacity and their update is attention.
+\item Memory and smoothing are the same operation at different temperatures.
+\end{itemize}
+
+\section*{Notes and further reading}
+The classical model is \citet{hopfield1982}; the modern continuous version and its equivalence to attention are in \citet{ramsauer2021}.
+
+\begin{exercises}
+\item Show that an asynchronous update never increases the Hopfield energy when the weights are symmetric with zero diagonal.
+\item Compute the mean and variance of the crosstalk term for $P$ random patterns and derive the heuristic capacity $P\approx N/(2\log N)$ at which a given stored pattern, presented as an exact cue, is stable in every bit with high probability.
+\item Show that the modern Hopfield update is the gradient descent step of the log sum exp energy with unit step size, a concave convex procedure.
+\item Repeat Figure~\ref{fig:hopmodern} with correlated patterns, for example patterns that share a common component. How does the optimal inverse temperature change at a fixed noise level?
+\item Interpret retrieval augmented generation as a modern Hopfield network and discuss how the choice of embedding defines its kernel.
+\end{exercises}

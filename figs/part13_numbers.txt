@@ -1,0 +1,28 @@
+psrl_vstar 3.397
+psrl_regret_ps_q1_q3 59.04 1323 1328
+psrl_last50_ps_q1_q3 3.329 0.09175 0.07751
+td_0.05 0.03825
+td_0.1 0.0536
+td_0.15 0.07786
+mc_0.01 0.1021
+mc_0.02 0.08531
+mc_0.04 0.1064
+maxbias_peak_q_d 94.5 51.15
+maxbias_end_q_d 11.98 6.648
+horizon_p99_100_retry 0.366 0.99
+horizon_work_100 1.689e+04 105.3 167
+hack_final_train_ok 0.9947 0.0002739
+hack_q10_train_ok 0.9952 0.1199
+hack_q30_train_ok 0.9984 0.9184
+hack_init_ok 0.01253
+bugs_tstar_remaining_cost 81.89 1 101.9
+bugs_N_found_by_tstar 47 46
+bugs_p_clean_at_tstar_and_150 0.3679 0.9674
+mf_rho_rmse_H_MF 2 5.625 0.0238
+mf_argmin_true_H_MF 0.7569 0.5188 0.7569
+rare_pf 0.0002326
+rare_relerr_10000_mc_is 0.6468 0.0194
+rare_relerr_1000_is 0.06046
+rare_surr_xfail_true_sur 2.805 2.983
+rare_surr_pf_true_sur 0.002513 0.001427
+rare_train_beyond2 6

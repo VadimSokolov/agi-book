@@ -1,0 +1,16 @@
+\begin{proposition}[Vertical representation]\label{prop:vertical}
+Let $L\geq0$ be measurable and $\pi$ a probability measure. Then $Z=\int L\,d\pi=\int_0^\infty X(\lambda)\,d\lambda$.
+\end{proposition}
+
+\begin{proof}
+For each $\theta$, $L(\theta)=\int_0^\infty\mathbb{1}\{\lambda<L(\theta)\}\,d\lambda$. The integrand is nonnegative, so by Tonelli's theorem the order of integration can be exchanged: $Z=\int_0^\infty\int\mathbb{1}\{L(\theta)>\lambda\}\,d\pi(\theta)\,d\lambda=\int_0^\infty X(\lambda)\,d\lambda$.
+\end{proof}
+
+\subsection{Nested sampling as a worked example}
+
+Nested sampling estimates the second form of \eqref{eq:vertical} with a population of $N$ live points drawn from the prior. At each step the point with the lowest likelihood $L_i$ is removed and replaced by a new prior draw constrained to have likelihood above $L_i$. The prior mass enclosed by the current likelihood level shrinks, for a continuous likelihood, by a factor distributed as the largest of $N$ uniforms, so after $i$ steps $\log X_i\approx-i/N$, and the evidence is accumulated as $\sum_iL_i(X_{i-1}-X_i)$. The method climbs the likelihood at a geometric rate in prior mass, which is exactly what is needed when the posterior occupies an exponentially small part of the prior.
+
+To test it we take a case with a known answer: a standard normal prior in $d$ dimensions and likelihood $L(\theta)=\exp(-\|\theta\|^2/(2s^2))$ with $s=0.1$, for which $\log Z=\tfrac d2\log\big(s^2/(1+s^2)\big)$. The constrained prior is a normal distribution truncated to a ball, so the replacement draw can be made exactly by inverting a chi square distribution function. Figure~\ref{fig:nested} compares nested sampling with 400 live points against the naive estimator that averages the likelihood over 20{,}000 prior draws. In two dimensions both work. In eighteen dimensions the exact value is $-41.54$; nested sampling returns $-41.29$ on average over four runs, while the naive estimator returns about $-160$, wrong by more than a hundred units on the log scale, because none of its draws land where the likelihood is appreciable.
+
+\fig{ch11_nested}{Log marginal likelihood against dimension: exact values, nested sampling and naive prior Monte Carlo, with error bars showing the standard deviation of the four run estimates of $\log Z$.}{fig:nested}
+

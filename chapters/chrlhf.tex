@@ -1,0 +1,75 @@
+\chapter{Learning from Human Preferences}\label{ch:rlhf}
+
+\section{Rewards that are hard to write down}
+
+Games have clear rewards: win, lose or draw. Many tasks we want AI systems to do have no obvious reward. What makes an answer helpful, a summary faithful, or an explanation clear is easier to judge than to specify. Reinforcement learning from human feedback\index{reinforcement learning from human feedback} (RLHF) learns the reward from human judgments and then optimizes a policy against it \citep{christiano2017,ouyang2022}. In the form used by \citet{ouyang2022} the approach has three steps: fine tune a pretrained model on demonstrations by maximum likelihood; fit a reward model\index{reward model} to pairwise preferences; and optimize the policy to maximize the learned reward while staying close to the reference model. Each step has a precise statistical form.
+
+\section{The Bradley Terry model}
+
+People find it easier to compare two answers than to score one. The Bradley Terry\index{Bradley Terry} model, the same model that underlies Elo\index{Elo} ratings in chess (Chapter~\ref{ch:research}), says that answer $i$ is preferred to answer $j$ with probability
+\begin{equation}
+\Prob(i\succ j) = \sigma(r_i - r_j) = \frac{1}{1+e^{-(r_i-r_j)}},
+\end{equation}
+where $r_i$ is a latent reward. The rewards are identified only up to an additive constant, provided every two responses are linked by a chain of comparisons. Given many comparisons, the rewards are fitted by (lightly penalized) maximum likelihood, which is a logistic regression\index{logistic regression} on the differences of indicator vectors and can be done with Pólya Gamma\index{Pólya Gamma} augmentation or SM EM (Chapters~\ref{ch:augmentation} and \ref{ch:fastcompute}). Figure~\ref{fig:bt} simulates about 2600 noisy comparisons among eight responses (3000 random pairs, less those that pair a response with itself) and recovers their rewards accurately. In RLHF the reward of a response is a neural network of the prompt and the response, and the same likelihood trains it.
+
+\fig{chrlhf_bt}{Bradley Terry rewards estimated from about 2600 simulated pairwise preferences among eight responses, against the true rewards.}{fig:bt}
+
+\section{The KL regularized objective}
+
+Maximizing the learned reward alone is dangerous: the policy finds responses that the reward model\index{reward model} overrates, a form of overfitting called reward hacking. The standard remedy keeps the policy close to the reference model $\pi_{\text{ref}}$ by penalizing the KL divergence with weight $\beta>0$:
+\begin{equation}\label{eq:klreg}
+\max_\pi\; \E_{y\sim\pi}[r(y)] - \beta\,\mathrm{KL}(\pi\,\|\,\pi_{\text{ref}}).
+\end{equation}
+This problem has a closed form solution, the Gibbs variational principle:
+\begin{equation}\label{eq:tilt}
+\pi^\star(y) = \frac{\pi_{\text{ref}}(y)\,e^{r(y)/\beta}}{\sum_{y'}\pi_{\text{ref}}(y')\,e^{r(y')/\beta}}.
+\end{equation}
+The optimal policy is an exponential tilt of the reference, which is Bayes' rule\index{Bayes' rule} with the reference policy as the prior and $e^{r/\beta}$ as the likelihood. Figure~\ref{fig:tilt} shows the tilt for four values of $\beta$. With large $\beta$ the policy stays near the reference; as $\beta$ falls it moves mass toward high reward responses, and at small $\beta$ it concentrates on the best response. Figure~\ref{fig:frontierrlhf} traces the frontier of expected reward against divergence from the reference: the first units of divergence buy a lot of reward and later ones buy less.
+
+\fig{chrlhf_tilt}{The KL regularized optimal policy is an exponential tilt of the reference policy. Smaller $\beta$ tilts more.}{fig:tilt}
+
+\fig{chrlhf_frontier}{Expected reward against KL divergence from the reference policy along the family of tilted policies.}{fig:frontierrlhf}
+
+\section{Direct preference optimization}
+
+Equation \eqref{eq:tilt} can be inverted: $r(y)=\beta\log(\pi^\star(y)/\pi_{\text{ref}}(y))+\text{constant}$. Substituting this into the Bradley Terry\index{Bradley Terry} likelihood gives a loss on the policy directly, with no separate reward model\index{reward model} and no reinforcement learning loop:
+\begin{equation}
+\mathcal{L}(\pi) = -\E\Big[\log\sigma\Big(\beta\log\frac{\pi(y_w)}{\pi_{\text{ref}}(y_w)} - \beta\log\frac{\pi(y_l)}{\pi_{\text{ref}}(y_l)}\Big)\Big],
+\end{equation}
+where $y_w$ is the preferred and $y_l$ the rejected response of a pair in the preference data, over which the expectation is taken. This is direct preference optimization\index{direct preference optimization} \citep{rafailov2023}. It is a logistic loss\index{logistic regression} whose logit is the scaled difference of log probability ratios of the policy being trained, and its simplicity has made it widely used.
+
+\section{A Bayesian view of alignment}
+
+The tilted policy \eqref{eq:tilt} invites a Bayesian reading. The reference model, the pretrained model usually after supervised fine tuning, is a prior over responses learned from a vast corpus. Human preferences are data about a latent utility. The aligned model is a posterior that combines the two, and $\beta$ sets the relative weight. Several practical issues become clearer from this angle.
+\begin{itemize}[itemsep=2pt]
+\item \emph{Reward uncertainty.} The reward model is estimated from finite data, so it has posterior uncertainty. Optimizing its point estimate invites reward hacking in regions where the estimate is uncertain; optimizing a lower confidence bound, or averaging over an ensemble of reward models, is the Bayesian remedy.
+\item \emph{Heterogeneous preferences.} Different people prefer different answers. A hierarchical Bradley Terry model with rater effects separates genuine disagreement from noise.
+\item \emph{Expected utility.} The goal is not the most preferred response on average but the response that maximizes the user's expected utility, which depends on context. Preference learning estimates the utility; decision theory says how to use it.
+\end{itemize}
+
+\section{Verifiable rewards}
+
+Where answers can be checked automatically, as in mathematics with proof assistants or in programming with test suites, the reward need not be learned from people. Reinforcement learning with verifiable rewards\index{verifiable rewards} trains a policy on problems whose solutions can be verified, which removes reward hacking of a learned model and brings the setting close to that of games, with a clear outcome per episode, although an incomplete checker such as a test suite can still be gamed. This is one reason progress in mathematical and coding abilities has been especially rapid, and why the AlphaZero\index{AlphaZero} recipe of search plus self improvement transfers so well to these domains. Chapter~\ref{ch:verify} develops the comparison between human feedback and verifiable rewards, and the theory of verification, in full.
+
+\subsection*{Toward AGI}
+
+When no verifier exists the reward usually comes from people. That makes human preference the bottleneck of generality in open ended domains, and it makes the statistical properties of the reward model, its noise and above all its bias, a matter of the first importance.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Preferences identify rewards through the Bradley Terry model.
+\item The KL regularized optimal policy is an exponential tilt of the reference: Bayes' rule.
+\item Direct preference optimization fits the policy without an explicit reward model.
+\item Verifiable rewards bring language model training close to the clean setting of games.
+\end{itemize}
+
+\section*{Notes and further reading}
+RLHF is developed in \citet{christiano2017} and \citet{ouyang2022}; DPO in \citet{rafailov2023}.
+
+\begin{exercises}
+\item Derive the solution \eqref{eq:tilt} of the KL regularized problem using a Lagrange multiplier for the normalization constraint.
+\item Show that the Bradley Terry likelihood is a logistic regression and write down its Pólya Gamma Gibbs sampler.
+\item Derive the direct preference optimization loss from \eqref{eq:tilt} and the Bradley Terry model, and show that the partition function cancels.
+\item Simulate reward hacking: specify true rewards, generate a small number of noisy comparisons from them, fit a reward model to the comparisons, optimize the tilted policy at several $\beta$ values, and plot the true reward of the result against $\beta$.
+\item Formulate a hierarchical Bradley Terry model in which each rater's reward for a response deviates from a population reward, show that a deviation common to all responses cancels from the likelihood, and describe how to fit the model.
+\end{exercises}

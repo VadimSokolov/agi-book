@@ -1,0 +1,44 @@
+\subsection{A proof of monotone descent}
+
+For logistic regression with a ridge penalty the objective is
+\begin{equation}\label{eq:smemobj}
+\mathcal{L}(\beta) = \sum_{i=1}^n\big[\log(1+e^{z_i})-y_iz_i\big] + \frac{1}{2\tau^2}\|\beta\|^2, \qquad z_i=x_i^\top\beta .
+\end{equation}
+
+\begin{lemma}[Quadratic bound]\label{lem:jj}
+For all real $z$ and $\xi$, with $\hat\omega(\xi)=\tanh(\xi/2)/(2\xi)$ and $\hat\omega(0)=1/4$,
+\[
+\log(1+e^z) \;\leq\; \log(1+e^\xi) + \tfrac12(z-\xi) + \tfrac12\hat\omega(\xi)\,(z^2-\xi^2),
+\]
+with equality when $z=\pm\xi$.
+\end{lemma}
+
+\begin{proof}
+Write $\log(1+e^z)=z/2+\log2+g(z^2)$ with $g(u)=\log\cosh(\sqrt u/2)$. Then $g'(u)=\tanh(\sqrt u/2)/(4\sqrt u)$, which is positive and decreasing in $u$, so $g$ is concave on $u\geq0$. A concave function lies below its tangent lines: $g(z^2)\leq g(\xi^2)+g'(\xi^2)(z^2-\xi^2)$, and $g'(\xi^2)=\tfrac12\hat\omega(\xi)$. Equality holds when $z^2=\xi^2$.
+\end{proof}
+
+\begin{proposition}[Monotonicity of SM EM]\label{prop:smem}
+Let $\beta^{(t+1)}$ solve $\big(X^\top\hat\Omega_tX+\tau^{-2}I\big)\beta=X^\top\kappa$, where $\hat\Omega_t=\operatorname{diag}\big(\hat\omega(x_i^\top\beta^{(t)})\big)$ and $\kappa_i=y_i-\tfrac12$. Then $\mathcal{L}(\beta^{(t+1)})\leq\mathcal{L}(\beta^{(t)})$, with strict inequality unless $\beta^{(t)}$ is the minimizer of $\mathcal{L}$.
+\end{proposition}
+
+\begin{proof}
+Apply Lemma~\ref{lem:jj} to each term of \eqref{eq:smemobj} with $\xi_i=x_i^\top\beta^{(t)}$. This gives the majorizer
+\begin{multline*}
+Q(\beta\mid\beta^{(t)}) = \tfrac12\beta^\top X^\top\hat\Omega_tX\beta - \kappa^\top X\beta\\
++ \frac{1}{2\tau^2}\|\beta\|^2+C_t \;\geq\; \mathcal{L}(\beta),
+\end{multline*}
+where $C_t$ does not depend on $\beta$, with equality at $\beta=\beta^{(t)}$. The function $Q$ is a strictly convex quadratic whose unique minimizer is $\beta^{(t+1)}$. Hence
+\[
+\mathcal{L}(\beta^{(t+1)}) \leq Q(\beta^{(t+1)}\mid\beta^{(t)}) \leq Q(\beta^{(t)}\mid\beta^{(t)}) = \mathcal{L}(\beta^{(t)}).
+\]
+If the second inequality is an equality then $\beta^{(t)}$ minimizes $Q$, so the gradients of $Q$ and of $\mathcal{L}$, which agree at the point of tangency, both vanish there; since $\mathcal{L}$ is strictly convex, $\beta^{(t)}$ is its minimizer.
+\end{proof}
+
+The weight $\hat\omega$ is the Pólya Gamma mean of Theorem~\ref{thm:pgid}, so the E step of the EM algorithm and the tangent of the concave function $g$ are the same object. This is the hierarchical duality of \citet{polsonscott2016duality} in its simplest instance. Because $\hat\omega\leq\tfrac14$, the curvature of the majorizer never exceeds the global bound used by gradient descent, and it is much smaller for observations with large margins, which is where the speed comes from.
+
+\subsection{A worked example: robust regression}
+
+The same construction with the weights on the observations coming from a Student $t$ likelihood gives robust regression. With $\nu$ degrees of freedom and scale $\sigma$ the E step is $\hat\omega_i=(\nu+1)/(\nu+r_i^2/\sigma^2)$ for residual $r_i$, and the M step is weighted least squares followed by an update of $\sigma^2$. Figure~\ref{fig:robust} applies it to 120 observations from the line $1+0.8x$, of which 14 have been displaced by between 8 and 16 units. Least squares is dragged by the outliers to a slope of 0.40. SM EM with $\nu=3$ returns a slope of 0.78. The color of each point is its final E step weight: the outliers receive weights close to zero and are effectively switched off. The right panel shows the negative log likelihood never increasing over the 40 iterations, as the theory requires.
+
+\fig{ch08_robust}{Robust regression by scale mixture EM. Left: data colored by their final E step weights, with the least squares and Student $t$ fits. Right: the objective across iterations.}{fig:robust}
+

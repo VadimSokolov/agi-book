@@ -1,0 +1,68 @@
+\chapter{Generative Bayes for Maximum Expected Utility}\label{ch:gbcmeu}
+
+\section{Decisions from generators}
+
+The purpose of a posterior is to make decisions. Given a generator $\theta=G(y,u)$ from Chapter~\ref{ch:gbc}, the expected utility\index{expected utility} of an action $a$ is
+\begin{equation}
+\bar U(a\mid y) = \E_u\big[U\big(a,G(y,u)\big)\big] \approx \frac1M\sum_{m=1}^M U\big(a, G(y,u_m)\big),
+\end{equation}
+and the Bayes action\index{Bayes action} maximizes it. In \citet{prs2024meu} we developed generative Bayesian computation\index{generative Bayesian computation} for maximum expected utility\index{maximum expected utility}, in which the generator is learned from simulations and the Bayes action is found by maximizing a Monte Carlo estimate of the expected utility. The approach has three ingredients: a quantile network\index{quantile network} that generates posterior or predictive draws, a Monte Carlo estimate of the expected utility of each action, and a maximization over actions. Learning the decision rule itself as a map from data to actions is the natural amortized extension, taken up below.
+
+\section{Utility as a distribution}
+
+A useful change of viewpoint is to treat the utility itself as a random variable. For a fixed action $a$, the random variable $U(a,\theta)$ with $\theta\sim p(\theta\mid y)$ has a distribution, and its mean is the expected utility\index{expected utility}. A quantile network\index{quantile network} can learn the quantiles of this distribution directly, as a function of $(y,a,\tau)$, and the expected utility is the integral of the quantile function over $\tau$. The utility transforms the uncertainty about the world, carried by $\theta$, into uncertainty about the payoff. It also gives risk measures for free, since value at risk is a quantile and expected shortfall is a tail integral of quantiles.
+
+\section{Portfolio choice}
+
+Consider an investor with unit wealth and exponential utility $U(w)=-e^{-\gamma w}$, where $\gamma>0$ is the coefficient of absolute risk aversion, who allocates a fraction $d$ of wealth to a risky asset with uncertain mean return and holds the rest in cash at zero interest. The predictive distribution of the return combines parameter uncertainty about the mean, here normal with mean 6 percent and standard deviation 3 percent, with heavy tailed noise, here Student $t$ with four degrees of freedom scaled by 0.18. We generate $5000$ predictive draws and compute expected utility\index{expected utility} on a grid of allocations for four levels of risk aversion (Figure~\ref{fig:eucurves}). The maximizer of the Monte Carlo curve falls as risk aversion rises, and with heavy tails the curve drops sharply for large allocations, so overallocation is penalized more severely than underallocation. The drop is a warning: Student $t$ noise has no moment generating function, so for the predictive return $R$ the exact expected utility $\E[-e^{-\gamma dR}]$ is $-\infty$ for every $d>0$ and the population optimum is $d=0$. The curves are finite sample estimates of a divergent quantity, and a well posed problem with heavy tailed returns needs a bounded utility or truncated returns.
+
+\fig{ch14_eu_curves}{Expected utility curves computed from generative draws, for four levels of risk aversion. Dots mark the maximizers of the Monte Carlo estimates; each curve is rescaled to $[0,1]$.}{fig:eucurves}
+
+\section{Learning the decision rule}
+
+The optimal action depends on the data. In the normal model with known variance and a normal prior on the mean return, the Bayes rule for exponential utility is
+\begin{equation}
+d^\star(\bar y) = \frac{\mu_n(\bar y)}{\gamma\,(\tau_n^2+\sigma^2)},
+\end{equation}
+where $\mu_n$ and $\tau_n^2$ are the posterior mean and variance of the mean return and $\sigma^2$ is the return variance, so the rule is linear in $\mu_n$ and inversely proportional to the predictive variance $\tau_n^2+\sigma^2$. Figure~\ref{fig:rule} compares this closed form with the rule obtained by generating predictive draws for each value of the observed mean (here exact draws, standing in for a trained generator) and maximizing the Monte Carlo expected utility\index{expected utility} over a grid, with the allocation constrained to $[0,1.5]$, against the closed form projected onto the same interval. The generative rule reproduces it, including the kink at zero imposed by the constraint. In problems where no closed form exists, the same procedure produces the rule, and a network can be trained to map $y$ to $d^\star(y)$ directly, amortizing the optimization as GBC amortizes the posterior.
+
+\fig{ch14_rule}{The Bayes decision rule for a portfolio weight as a function of the observed mean return: closed form and generative Monte Carlo.}{fig:rule}
+
+\section{The newsvendor}
+
+A retailer orders $q$ units before demand $D$ is known; each unit short costs $c_u$ and each unit left over costs $c_o$. The expected cost $\E[c_u(D-q)_++c_o(q-D)_+]$ is minimized at the critical quantile $q^\star = F_D^{-1}\big(c_u/(c_u+c_o)\big)$ of the predictive distribution of demand. The newsvendor\index{newsvendor} is therefore a quantile problem, and a GBC quantile network\index{quantile network} that outputs predictive quantiles of demand solves it directly: evaluate the network at $\tau=c_u/(c_u+c_o)$. Figure~\ref{fig:newsvendor} computes expected cost curves from gamma predictive draws for three demand scales with $c_u=4$ and $c_o=1$; the minimizers are the 80 percent quantiles.
+
+\fig{ch14_newsvendor}{Expected newsvendor cost from simulated gamma demand draws for three demand scales. Dots mark the simulated grid minima, which estimate the 0.8 quantile of predicted demand.}{fig:newsvendor}
+
+The newsvendor\index{newsvendor} illustrates a general principle: when the loss is convex and piecewise linear in the gap between action and outcome, with a single kink at zero, the Bayes action\index{Bayes action} is a quantile of the predictive distribution. Inventory, staffing, capacity planning, insurance reserving and many pricing problems have this form. Quantile networks\index{quantile network} are the natural architecture for all of them.
+
+\section{Sequential decisions}
+
+In a sequential problem the action at time $t$ affects the information available later. The Bayes optimal policy solves a dynamic program over posterior distributions, which is usually intractable because the posterior is an infinite dimensional state. GBC offers two simplifications. First, the posterior can be represented by the generator's input, the data or a learned summary of it, so the state of the dynamic program is finite dimensional when that summary is sufficient, and approximately so otherwise. Second, the value function can be learned by quantile regression on simulated trajectories, as in distributional reinforcement learning \citep{dabney2018}. Chapter~\ref{ch:dp} develops dynamic programming and Chapter~\ref{ch:alphazero} shows how AlphaZero\index{AlphaZero} learns a value function by self play\index{self play}; both can be read as GBC for sequential decisions.
+
+\section{Expected utility versus prediction}
+
+A recurring mistake in applied AI is to optimize prediction accuracy when the goal is a decision. A model that minimizes squared error predicts the mean, which is the right decision under quadratic loss but generally not under other losses. The newsvendor\index{newsvendor} needs a quantile; the portfolio needs the predictive mean and variance, and with heavy tails the whole distribution; a medical treatment decision needs the expected net benefit, which depends on the sizes of benefit and harm and not only on which is larger. Generative Bayes for maximum expected utility\index{maximum expected utility} makes the decision the target of the computation, and treats prediction as a means to that end.
+
+\subsection*{Toward AGI}
+
+Universal intelligence is defined by expected reward, so the output of a general agent is a decision and not a posterior. Generative methods for maximum expected utility go directly from simulation to the optimal action, which is the Bayes half and the Bellman half of AGI computed in one step for single decisions; sequential problems extend it through dynamic programming or reinforcement learning.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Generators plus Monte Carlo give expected utilities for any action.
+\item Asymmetric linear losses make the Bayes action a quantile of the predictive.
+\item Decision rules can be learned and amortized just as posteriors are.
+\item Optimize decisions, not prediction accuracy.
+\end{itemize}
+
+\section*{Notes and further reading}
+GBC for maximum expected utility is developed in \citet{prs2024meu}. Related simulation approaches to Bayesian decisions are in \citet{muller1999} and \citet{jjp2009meu}.
+
+\begin{exercises}
+\item Derive the critical quantile solution of the newsvendor problem by differentiating the expected cost, assuming continuous demand and a real order quantity.
+\item Show that with unit initial wealth, a zero risk free rate, exponential utility and normal predictive returns with mean $\mu$ and variance $\sigma^2$, the optimal allocation is $\mu/(\gamma\sigma^2)$. How does the answer change when the predictive is Student $t$?
+\item Train a small network to map the observed mean return to the optimal allocation, using the Monte Carlo rule of Figure~\ref{fig:rule} as training targets. How many training points are needed?
+\item Express expected shortfall at level $\alpha$ as an integral of the quantile function and estimate it from a quantile network.
+\item Formulate a two period newsvendor with learning about the demand distribution and discuss how GBC could represent the posterior state.
+\end{exercises}

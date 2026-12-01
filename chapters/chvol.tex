@@ -1,0 +1,53 @@
+\chapter{Deep Learning for Options and Volatility}\label{ch:vol}
+
+\section{Volatility is the price of uncertainty}
+
+Volatility is the central unobserved quantity of finance. It drives option prices, risk limits, portfolio weights and margin requirements, and it is never observed directly. Chapter~\ref{ch:finance} treated volatility\index{stochastic volatility} as a latent state to be filtered (Chapter~\ref{ch:particle}). This chapter begins with option pricing, where deep learning adds new tools: networks that price options far faster than numerical methods, networks that fit implied volatility surfaces, and generative models that simulate market scenarios. This chapter shows how the statistical and the deep learning views fit together.
+
+\section{Smiles and skews}
+
+The Black Scholes model assumes constant volatility, under which the implied volatility, the value of $\sigma$ that equates the Black Scholes price to the market price, is the same for all strikes. Market implied volatilities are not flat: equity index options show a skew, with higher implied volatility for low strikes, and many markets show a smile. Stochastic volatility\index{stochastic volatility} explains both. Figure~\ref{fig:smile} simulates a Heston type model \citep{heston1993} in which the variance follows a mean reverting square root process correlated with returns, simulated by an Euler discretization with an absolute value correction that keeps the variance nonnegative, prices calls by Monte Carlo, and inverts to implied volatilities. With zero correlation the smile is symmetric in log moneyness $\log(K/S)$, where $K$ is the strike and $S$ the spot price (with a zero interest rate the forward price equals $S$), because volatility uncertainty fattens both tails. With negative correlation, the leverage effect, falling prices come with rising volatility, the left tail is fatter, and the smile becomes a downward skew. Positive correlation tilts it the other way.
+
+\fig{chvol_smile}{Implied volatility against moneyness for a stochastic volatility model with three correlations between returns and volatility, against constant Black Scholes volatility.}{fig:smile}
+
+\section{Networks as fast pricers}
+
+Pricing an option under a realistic model can require Monte Carlo simulation or the numerical solution of a partial differential equation, too slow for real time risk management of large books. A network trained on model prices learns the pricing function once and evaluates it in a fraction of the time. Figure~\ref{fig:volnet} fits a random feature ReLU\index{ReLU} network with 800 units, by ridge regression\index{ridge regression} on 6000 random inputs, to the Black Scholes price as a function of moneyness, maturity and volatility. On 3000 fresh test inputs the root mean squared error is about four basis points of the spot price, and the fitted price curve is indistinguishable from the formula. \citet{horvath2021} trained deep networks as pricers on prices from the one factor Bergomi and rough Bergomi models, which otherwise must be priced by Monte Carlo simulation\index{stochastic volatility}. They report that the network prices a full implied volatility surface in about 31 microseconds, against 300 thousand to 500 thousand microseconds for Monte Carlo, a speedup of 9000 to 16000 times at comparable accuracy, and that calibration to a full implied volatility surface takes a few milliseconds, fast enough to run continuously.
+
+\fig{chvol_network}{A ReLU random feature network as an option pricer: price curve (left) and test errors in basis points of spot (right).}{fig:volnet}
+
+Two cautions apply. A network pricer is only as good as the region of inputs it was trained on, and it can violate no arbitrage constraints, such as monotonicity and convexity in strike, unless they are built into the architecture or penalized. Architectures with monotone and convex outputs remove the commonest violations, and networks that output a risk neutral density with the correct forward mean, rather than a price, avoid static arbitrage across strikes by construction; across maturities, calendar constraints must still be imposed.
+
+\section{Measuring volatility}
+
+Volatility estimation improves dramatically with high frequency data. Figure~\ref{fig:realized} simulates 500 trading days, about two years, of daily stochastic volatility\index{stochastic volatility} with 78 five minute returns per day. Realized volatility, the square root of the sum of squared intraday returns, tracks the true volatility closely, because the simulated prices are observed without error; in real data market microstructure noise can distort realized volatility at very fine sampling intervals. An exponentially weighted average of squared daily returns, the RiskMetrics filter, lags and smooths away much of the variation. Realized measures turned volatility from a latent variable into a nearly observed one, which made it a natural target for forecasting with recurrent and state space networks (Chapter~\ref{ch:rnn}).
+
+\fig{chvol_realized}{True volatility, realized volatility from intraday returns, and an exponentially weighted estimate from daily returns.}{fig:realized}
+
+In \citet{ps2026sarch} we develop a further idea: estimate volatility as a function of the price level rather than of calendar time, using the times at which the price exits a corridor of fixed half width $\delta$. For a Brownian price with volatility $\sigma$ the price is at distance $\delta$ from its start at the exit time $\tau$, so Wald's identity for the second moment gives $\E[\tau]=\delta^2/\sigma^2$, and $\delta^2$ divided by the average exit time estimates $\sigma^2$. Exits are frequent where volatility is high and rare where it is low, so the estimate follows the price and not the clock. In the simulated flash crash of that paper the estimate returned to baseline within two to four minutes, where a GARCH(1,1) filter stayed contaminated for 35 to 50 minutes.
+\section{Generative models for scenarios}
+
+Risk management needs scenarios: joint paths of many prices and volatilities consistent with history and with option markets. Generative models, from GBC quantile networks\index{quantile network} (Chapter~\ref{ch:gbc}) to diffusion models\index{diffusion model} (Chapter~\ref{ch:diffusion}), can learn such scenario distributions. Generative Bayesian computation\index{generative Bayesian computation} fits naturally, because it can condition on the current state and produce draws of future volatility surfaces with quantiles that can be checked on held out outcomes, and because the decisions that use the scenarios, hedges and capital allocations, are expected utility\index{expected utility} problems (Chapter~\ref{ch:gbcmeu}).
+
+\subsection*{Toward AGI}
+
+Option prices are a domain with exact constraints, the absence of arbitrage, that any output can be checked against. They illustrate how a learned model and a hard verifier are combined in practice.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Stochastic volatility explains implied volatility smiles and skews.
+\item Networks trained on model prices are fast and accurate pricers within their training region.
+\item High frequency data make volatility nearly observable.
+\item Generative models supply scenarios for expected utility decisions.
+\end{itemize}
+
+\section*{Notes and further reading}
+Bayesian stochastic volatility\index{stochastic volatility} is \citet{jpr1994}; jumps in volatility are \citet{ejp2003}; deep portfolios are \citet{heaton2017}. The figures are produced by \texttt{part9.py}.
+
+\begin{exercises}
+\item Show that implied volatility is well defined for any call price strictly between $\max\{S-Ke^{-rT},0\}$ and $S$, by proving that the Black Scholes call price with spot $S$, strike $K$, maturity $T$ and rate $r$ is continuous and strictly increasing in $\sigma$, with these two values as its limits as $\sigma\to0$ and $\sigma\to\infty$.
+\item Explain, using the distribution of terminal prices, why negative correlation between returns and volatility produces a downward skew.
+\item Add a penalty for violations of convexity in strike to the network pricer and measure its effect on the test error.
+\item Show that realized variance converges in probability to integrated variance as the sampling frequency increases when the log price is a diffusion without jumps whose volatility path is independent of the Brownian motion that drives the price.
+\item Implement a particle filter for the stochastic volatility model of Figure~\ref{fig:realized} using daily returns only, and compare its estimates with realized volatility.
+\end{exercises}

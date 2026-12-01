@@ -1,0 +1,80 @@
+\chapter{Diffusion Models and Score Matching}\label{ch:diffusion}
+
+\section{Generating by denoising}
+
+Diffusion models\index{diffusion model} generate images, audio, video and molecules of startling quality. Their principle is simple and statistical. Take data, add Gaussian noise gradually until nothing but noise remains, and learn to reverse the process. Each reverse step is a denoising problem, and denoising is a Bayesian estimation problem whose answer, by Tweedie's formula\index{Tweedie's formula}, is given by the score of the noisy data density. A diffusion model is therefore a network trained to estimate scores, combined with a numerical solver that integrates a reverse time stochastic differential equation from noise to data.
+
+\section{The forward process}
+
+The variance preserving forward process adds noise in continuous time,
+\begin{equation}
+dX_t = -\tfrac12\beta X_t\,dt + \sqrt\beta\,dW_t, \qquad X_0\sim p_{\text{data}},
+\end{equation}
+where $\beta>0$ is a constant noise rate (we use $\beta=5$ in the figures) and $W_t$ is a standard Brownian motion; the solution satisfies, at each fixed $t$, $X_t \stackrel{d}{=} \sqrt{\bar\alpha_t}X_0+\sqrt{1-\bar\alpha_t}\,\varepsilon$, with $\varepsilon\sim\N(0,I)$ independent of $X_0$ and $\bar\alpha_t=e^{-\beta t}$. As $t$ grows the data are forgotten and $X_t$ approaches a standard normal. Figure~\ref{fig:diffforward} shows the process applied to a two dimensional data set made of four tight clusters: at $t=0.1$ the clusters are blurred, by $t=0.4$ they have nearly merged into one mode, and at $t=1$ the distribution is nearly an isotropic Gaussian.
+
+\fig{chdiff_forward}{The forward noising process applied to a four cluster data set, at four times.}{fig:diffforward}
+
+\section{Tweedie's formula and the score}
+
+Write $p_t$ for the density of $X_t$. Tweedie's formula\index{Tweedie's formula}, which we met in Chapter~\ref{ch:bayes}, says that the posterior mean of the scaled clean signal $\sqrt{\bar\alpha_t}X_0$ given a noisy observation is the observation plus the noise variance times the score:
+\begin{equation}
+\E\big[\sqrt{\bar\alpha_t}X_0\mid X_t=x\big] = x + (1-\bar\alpha_t)\,\nabla_x\log p_t(x).
+\end{equation}
+Denoising and score estimation are the same problem. Figure~\ref{fig:tweedie} checks the formula in one dimension for a heavy tailed signal, Student $t$ with three degrees of freedom observed in unit Gaussian noise. A kernel density estimate of the marginal of the noisy observations, differentiated numerically, gives the Tweedie estimate, which matches the binned conditional means of the true signal. Small observations are shrunk toward zero; large ones are left almost unchanged, because the score of this heavy tailed marginal vanishes in the tails. This is the same mechanism that makes the horseshoe\index{horseshoe} estimator nearly unbiased for large signals (Chapter~\ref{ch:regularization}).
+
+\fig{chdiff_tweedie}{Tweedie's formula with a Student $t$ signal: the score based estimate against binned conditional means.}{fig:tweedie}
+
+\section{Learning the score}
+
+The score of the noisy density is unknown, but it can be learned by denoising score matching\index{score matching} \citep{vincent2011}. Minimize
+\begin{equation}
+\E_{t,X_0,\varepsilon}\Big[\big\|s_\theta(X_t,t) + \varepsilon/\sqrt{1-\bar\alpha_t}\big\|^2\Big],
+\end{equation}
+with $t$ drawn from a distribution with positive density on $[t_{\min},1]$ for a small $t_{\min}>0$; its minimizer over all functions $s(x,t)$ is $s(x,t)=\nabla_x\log p_t(x)$, which the network $s_\theta$ approximates. Equivalently, up to a weighting over time, train a network $\varepsilon_\theta(X_t,t)$ to predict the added noise and set $s_\theta=-\varepsilon_\theta/\sqrt{1-\bar\alpha_t}$, which is how denoising diffusion probabilistic models are trained \citep{ho2020}. The loss is a regression loss on simulated pairs of clean and noisy data, so score matching\index{score matching} is another instance of learning a Bayesian quantity by regression on simulations, the principle behind generative Bayesian computation\index{generative Bayesian computation} (Chapter~\ref{ch:gbc}).
+
+Figure~\ref{fig:score} shows the exact score field for the four cluster data at two noise levels, computed in closed form because the data distribution is a Gaussian mixture. At low noise the arrows point sharply toward the nearest cluster; at higher noise they point toward the center of mass of the clusters. A trained network approximates these fields.
+
+\fig{chdiff_score}{Directions of the score field of the noised four cluster distribution at two times. Color encodes the log magnitude. Markers show the original cluster centers, whereas at time $t$ the field is organized around the attenuated means $\sqrt{\bar\alpha_t}$ times the centers.}{fig:score}
+
+\section{Reversing time}
+
+\citet{anderson1982} showed that the time reversal of a diffusion is another diffusion, with drift corrected by the score:
+\begin{equation}
+dX_t = \Big[-\tfrac12\beta X_t - \beta\,\nabla_x\log p_t(X_t)\Big]dt + \sqrt\beta\,d\bar W_t,
+\end{equation}
+where $\bar W_t$ is a Brownian motion in reverse time, run backward from $t=1$ to $t=0$ starting from $X_1\sim p_1$. Starting instead from standard normal noise, which approximates $p_1$, and integrating this equation numerically with the learned score produces approximate samples from the data distribution \citep{song2021}. Figure~\ref{fig:reverse} integrates the reverse equation with the exact score from 1500 Gaussian starting points: the trajectories wander at first and then commit to clusters, and the endpoints reproduce the four clusters with the right spread.
+
+\fig{chdiff_reverse}{Reverse time diffusion: thirty trajectories from noise to data (left) and 1500 generated samples (right).}{fig:reverse}
+
+The reverse process has a deterministic counterpart, the probability flow\index{probability flow} ordinary differential equation $dX_t=\big[-\tfrac12\beta X_t-\tfrac12\beta\,\nabla_x\log p_t(X_t)\big]dt$, with the same marginal densities. Integrating it backward tolerates larger steps and, for a smooth score, gives an invertible map between noise and data, a continuous normalizing flow. Flow matching learns the velocity field of such a flow directly by regression, and consistency models learn the noise to data map itself, which allows generation in a few steps.
+
+\section{Conditioning and guidance}
+
+To generate conditionally, for an image matching a caption or a molecule with a property, one needs the conditional score $\nabla_x\log p_t(x\mid c) = \nabla_x\log p_t(x)+\nabla_x\log p_t(c\mid x)$. This is Bayes' rule\index{Bayes' rule} in score form: the prior score plus the likelihood score. Classifier guidance estimates the second term with a classifier trained on noisy inputs; classifier free guidance\index{classifier free guidance} trains one network on both conditional and unconditional inputs and extrapolates between them, which sharpens samples at the cost of diversity. Posterior sampling for inverse problems, such as deblurring or reconstructing a medical image from partial measurements, uses a diffusion prior with a known measurement likelihood $p(y\mid x_0)$ in the same way, except that the likelihood score needs $p_t(y\mid x)=\E[p(y\mid X_0)\mid X_t=x]$, which must be approximated. Diffusion models\index{diffusion model} thus provide learned priors for Bayesian inverse problems.
+
+\section{A Bayesian reading}
+
+Diffusion models\index{diffusion model} fit naturally into the framework of this book. The data distribution is a prior. Each noise level defines a Gaussian likelihood. Tweedie's formula\index{Tweedie's formula} gives the posterior mean, and the score network learns it by regression. Sampling integrates a sequence of small Bayesian updates from a vague distribution to a sharp one, much as annealing moves from high to low temperature\index{temperature} (Chapter~\ref{ch:optsim}). Seen this way, the success of diffusion models is a success of empirical Bayes\index{empirical Bayes} at enormous scale: the prior is learned from billions of examples, and the denoising rule is its Bayes estimator.
+
+\subsection*{Toward AGI}
+
+Diffusion models are the generative half of systems that design molecules, materials and machine parts. With guidance from a learned evaluator they become a proposal distribution for search, which is the role they play in Chapter~\ref{ch:age}.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Diffusion models learn to reverse a gradual noising process.
+\item Denoising and score estimation are the same problem, by Tweedie's formula.
+\item Score networks are trained by regression on simulated noisy data.
+\item Guidance is Bayes' rule in score form: prior score plus likelihood score.
+\end{itemize}
+
+\section*{Notes and further reading}
+Denoising score matching is from \citet{vincent2011}, denoising diffusion models from \citet{ho2020}, and the stochastic differential equation view from \citet{song2021}, building on the time reversal result of \citet{anderson1982}. Tweedie's formula is discussed in \citet{efron2011}.
+
+\begin{exercises}
+\item Show that $X_t=\sqrt{\bar\alpha_t}X_0+\sqrt{1-\bar\alpha_t}\varepsilon$ has the same marginal distribution at each fixed $t$ as the solution of the forward equation.
+\item Prove that the minimizer of the denoising score matching loss is the score of the noisy marginal.
+\item For a Gaussian mixture data distribution, derive the score of $p_t$ in closed form and verify the field in Figure~\ref{fig:score}, which uses cluster standard deviation $0.15$, $\beta=5$ and times $t=0.05$ and $t=0.4$.
+\item Integrate the probability flow equation backward for the four cluster example and compare the samples with those of the stochastic reverse process.
+\item Implement classifier guidance for the four cluster example, conditioning on cluster label, and show how the guidance weight, the multiplier of the classifier score, trades diversity for accuracy, by measuring the target cluster frequency and the within cluster spread across several weights.
+\end{exercises}

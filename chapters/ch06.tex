@@ -1,0 +1,117 @@
+\chapter{Proximal Algorithms}\label{ch:proximal}
+
+\section{Splitting a hard problem into easy pieces}
+
+Most objective functions in statistics and machine learning have the composite form
+\begin{equation}\label{eq:composite}
+\min_{x\in\R^p}\; F(x) = f(x) + g(x),
+\end{equation}
+where $f$ is smooth (a negative log likelihood) and $g$ is convex but possibly nonsmooth (a penalty or a constraint). Gradient descent cannot be applied directly because $g$ has no gradient at its kinks, and those kinks are exactly what produce sparsity. Proximal algorithms handle $f$ and $g$ separately: $f$ through its gradient, $g$ through its proximal operator\index{proximal operator}. In \citet{psw2015prox} we surveyed these methods for statisticians and showed how they connect to Bayesian computation through the Moreau envelope\index{Moreau envelope} and to EM through majorization\index{majorization}.
+
+\begin{definition}
+The proximal operator\index{proximal operator} of a proper, lower semicontinuous, convex function $g$ with parameter $\lambda>0$ is
+\begin{equation}
+\prox_{\lambda g}(v) = \argmin_x \Big\{ g(x) + \frac{1}{2\lambda}\|x-v\|^2\Big\}.
+\end{equation}
+\end{definition}
+
+The proximal operator\index{proximal operator} is a generalized projection: if $g$ is the indicator of a nonempty closed convex set $C$ (equal to $0$ on $C$ and $+\infty$ outside), then $\prox_{\lambda g}$ is Euclidean projection onto $C$. It is also a denoiser: it returns the point that balances closeness to $v$ against small $g$. In Bayesian language, $\prox_{\lambda g}(v)$ is the posterior mode for a mean parameter with prior $\propto e^{-g(x)}$ observed with Gaussian noise of variance $\lambda$ at $v$. Proximal algorithms are therefore iterated MAP denoising steps.
+
+\section{A catalogue of proximal operators}
+
+Many proximal operators\index{proximal operator} have closed forms or fast direct algorithms (Figure~\ref{fig:proxops}).
+\begin{itemize}[itemsep=1pt]
+\item Ridge, $g(x)=\tfrac12\|x\|^2$: $\prox_{\lambda g}(v)=v/(1+\lambda)$, uniform shrinkage.
+\item Lasso, $g(x)=\|x\|_1$: soft thresholding, $\prox_{\lambda g}(v)_j=\operatorname{sign}(v_j)(|v_j|-\lambda)_+$.
+\item $\ell_0$, $g(x)=\|x\|_0$: hard thresholding at $\sqrt{2\lambda}$ (not convex, but the minimizer exists and is unique except at $|v_j|=\sqrt{2\lambda}$, where $0$ and $v_j$ tie).
+\item Group lasso with disjoint groups, $g(x)=\sum_G\|x_G\|_2$: block soft thresholding, $x_G\leftarrow(1-\lambda/\|v_G\|)_+v_G$, with value $0$ when $v_G=0$.
+\item Nuclear norm of a matrix: soft thresholding of singular values.
+\item Total variation in one dimension: computable in linear time by the taut string algorithm.
+\end{itemize}
+
+\fig{ch06_prox_ops}{Proximal operators of four penalties: ridge, lasso (soft thresholding), $\ell_0$ (hard thresholding) and SCAD, the smoothly clipped absolute deviation penalty. Soft thresholding is continuous and biased; hard thresholding leaves large values unshrunk and is discontinuous; SCAD interpolates between them.}{fig:proxops}
+
+\section{Proximal gradient and its acceleration}
+
+The proximal gradient method linearizes $f$ and keeps $g$ exact:
+\begin{equation}
+x_{k+1} = \prox_{g/L}\Big(x_k - \tfrac{1}{L}\nabla f(x_k)\Big),
+\end{equation}
+where $L$ is a Lipschitz constant of $\nabla f$. For the lasso\index{lasso} this is ISTA\index{ISTA}, the iterative shrinkage thresholding algorithm. Each step majorizes $f$ by a quadratic with curvature $L$ and minimizes the majorizer plus $g$ exactly, so $F(x_k)$ decreases monotonically, and when $f$ is convex and $F$ attains its minimum $F^\star$, $F(x_k)-F^\star = O(1/k)$.
+
+\citet{beck2009} showed that Nesterov's momentum \citep{nesterov1983} applies to this composite setting. FISTA evaluates the proximal gradient step at an extrapolated point,
+\begin{equation}
+y_{k+1} = x_{k+1} + \frac{t_k-1}{t_{k+1}}(x_{k+1} - x_k), \qquad t_{k+1} = \frac{1+\sqrt{1+4t_k^2}}{2},
+\end{equation}
+with $y_0=x_0$, $t_0=1$ and $x_{k+1}=\prox_{g/L}\big(y_k-\tfrac1L\nabla f(y_k)\big)$, and achieves $F(x_k)-F^\star=O(1/k^2)$, which is optimal among first order methods for smooth convex composite objectives. Figure~\ref{fig:fista} shows the difference on a lasso\index{lasso} problem with 200 observations and 400 predictors: after a few hundred iterations FISTA\index{FISTA} is several orders of magnitude closer to the optimum. The characteristic ripples of FISTA come from the momentum\index{momentum} overshooting and are harmless; restarting the momentum when the objective increases removes them.
+
+\fig{ch06_fista}{ISTA and FISTA on a lasso problem with $n=200$, $p=400$. The gap is measured from $10^{-9}$ below the best objective value found; the accelerated method approaches the optimum far sooner.}{fig:fista}
+
+\section{The Moreau envelope}
+
+The value of the proximal problem defines a smooth function,
+\begin{equation}
+g_\lambda(v) = \min_x\Big\{g(x)+\frac{1}{2\lambda}\|x-v\|^2\Big\},
+\end{equation}
+the Moreau envelope\index{Moreau envelope} of $g$. It is differentiable with gradient $\nabla g_\lambda(v) = (v - \prox_{\lambda g}(v))/\lambda$, and it converges to $g$ as $\lambda\to0$. The envelope of the absolute value is the Huber\index{Huber} function with threshold $\lambda$ (Figure~\ref{fig:moreau}), quadratic near zero and linear in the tails. The Huber loss of robust statistics is thus a smoothed lasso\index{lasso} penalty, and Huber regression is the posterior mode under a likelihood that is Gaussian in the center and Laplace in the tails.
+
+\fig{ch06_moreau}{Moreau envelopes of $|x|$ are Huber functions. Smaller $\lambda$ gives a closer approximation.}{fig:moreau}
+
+The Moreau envelope\index{Moreau envelope} connects proximal algorithms to sampling. Proximal Langevin\index{Langevin} algorithms replace the nonsmooth negative log density in Langevin dynamics by its Moreau envelope, whose gradient is computed with one proximal step. The resulting Markov chain approximately targets a smoothed posterior whose distance to the true posterior is controlled by $\lambda$; the time discretization adds a further error controlled by the step size, which a Metropolis correction removes. We return to Langevin methods in Chapter~\ref{ch:sgd}.
+
+\section{ADMM}
+
+The alternating direction method of multipliers \citep{boyd2011} handles problems of the form $\min f(x)+g(z)$ subject to $Ax+Bz=c$. Introduce the scaled dual variable $u$ and a penalty parameter $\rho>0$, and iterate
+\begin{align}
+x^{k+1} &= \argmin_x\Big\{f(x) + \tfrac{\rho}{2}\|Ax+Bz^k-c+u^k\|^2\Big\},\\
+z^{k+1} &= \argmin_z\Big\{g(z) + \tfrac{\rho}{2}\|Ax^{k+1}+Bz-c+u^k\|^2\Big\},\\
+u^{k+1} &= u^k + Ax^{k+1}+Bz^{k+1}-c.
+\end{align}
+When $B=-I$, as in the denoising example below, the $z$ update is the proximal operator\index{proximal operator} $z^{k+1}=\prox_{g/\rho}(Ax^{k+1}-c+u^k)$. The power of ADMM\index{ADMM} is that it splits a problem with a complicated penalty into a smooth part and a simple proximal step by introducing a copy of the variable.
+
+Total variation\index{total variation} denoising is the standard example. Given a noisy signal $y\in\R^m$, minimize $\frac12\|y-x\|^2+\lambda\|Dx\|_1$, where $D$ is the first difference matrix. Setting $z=Dx$, the $x$ update solves a tridiagonal linear system and the $z$ update is soft thresholding\index{soft thresholding}. Figure~\ref{fig:tvadmm} shows the result for a piecewise constant signal: the jumps are preserved, the noise is much reduced, and the levels are slightly shrunk toward each other, the usual bias of an $\ell_1$ penalty. Figure~\ref{fig:admmconv} shows the primal residual $\|Dx-z\|$ falling steadily toward zero.
+
+\fig{ch06_tv_admm}{Total variation denoising by ADMM. The penalty on first differences recovers a piecewise constant signal.}{fig:tvadmm}
+
+\figw{ch06_admm_conv}{Convergence of the ADMM primal residual for the denoising problem.}{fig:admmconv}{0.9}
+
+\section{Majorization minimization and EM}
+
+Proximal gradient is a special case of the majorize minimize (MM) principle: at each step, replace $F$ by a surrogate $Q(x\mid x_k)\ge F(x)$ with equality at $x_k$, and minimize the surrogate. Any MM algorithm decreases $F$ monotonically. The EM algorithm\index{EM algorithm} is MM for the negative log likelihood, with the surrogate built from Jensen's inequality applied to the latent variables. Our duality result \citep{polsonscott2016duality} shows that for normal scale mixture\index{scale mixture} priors, the EM surrogate and the convex conjugate envelope of the penalty coincide, so EM for a hierarchical prior and MM for the corresponding penalty are the same algorithm.
+
+This observation leads to fast algorithms. For logistic regression\index{logistic regression} with a horseshoe\index{horseshoe} penalty, EM produces a sequence of weighted ridge regressions\index{ridge regression} with weights determined by the current coefficients and linear predictors (for the horseshoe the marginal penalty has a pole at zero, so the weights are safeguarded near zero), with no step size to tune. Chapter~\ref{ch:fastcompute} turns this into a general purpose optimizer, scale mixture EM\index{scale mixture EM}, and accelerates it with Nesterov\index{Nesterov} momentum\index{momentum}.
+
+\section{Proximal methods for deep learning}
+
+Proximal ideas appear throughout modern deep learning. Decoupled weight decay\index{weight decay} in AdamW is, to first order in the step size, a proximal step for the ridge penalty applied before subtracting the adaptive step. Pruning by magnitude is a hard thresholding\index{hard thresholding} proximal step. Gradient clipping is a projection. Training sparse networks by iterative soft thresholding\index{soft thresholding} of weights is proximal gradient on an $\ell_1$ penalized loss. Seeing these operations as proximal steps clarifies what objective they optimize and when convergence can be guaranteed.
+
+\section{Convergence theory in brief}
+
+For convex $f$ with $L$ Lipschitz gradient and convex $g$, proximal gradient with step $1/L$ satisfies
+\begin{equation}
+F(x_k)-F^\star \le \frac{L\|x_0-x^\star\|^2}{2k},
+\end{equation}
+and FISTA\index{FISTA} satisfies the same bound with $2k$ replaced by $(k+1)^2/2$. If $f$ is $\mu$ strongly convex, proximal gradient converges linearly at rate $(1-\mu/L)^k$ and an appropriately tuned accelerated method at rate $(1-\sqrt{\mu/L})^k$. The ratio $\kappa=L/\mu$ is the condition number (the symbol $\kappa$ is local to this chapter), and acceleration replaces $\kappa$ by $\sqrt\kappa$ in the number of iterations. For ill conditioned problems this square root is the difference between minutes and days.
+
+\subsection*{Toward AGI}
+
+Learning a model of many environments is an optimization problem of enormous size with structure imposed by priors. Proximal methods are how that structure is respected at scale: each prior becomes a simple operator, and the operators compose.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Composite objectives are solved by treating the smooth part with gradients and the rest with proximal operators.
+\item A proximal operator is a MAP denoiser; proximal algorithms are iterated denoising.
+\item Nesterov acceleration improves the rate from $1/k$ to $1/k^2$ and replaces $\kappa$ by $\sqrt\kappa$.
+\item ADMM splits complicated penalties into simple proximal steps by introducing copies of variables.
+\end{itemize}
+
+\section*{Notes and further reading}
+Our survey \citet{psw2015prox} develops proximal methods for statisticians. FISTA is from \citet{beck2009} and the acceleration idea from \citet{nesterov1983}. ADMM is surveyed in \citet{boyd2011}. The duality between penalties and mixtures is in \citet{polsonscott2016duality}.
+
+\begin{exercises}
+\item Let $\lambda,\gamma>0$. Derive the proximal operator, with proximal parameter $1$, of $g(x)=\lambda|x|+\frac{\gamma}{2}x^2$ (the elastic net) and show it is soft thresholding followed by uniform shrinkage.
+\item Show that the Moreau envelope of $|x|$ is the Huber function and compute its gradient.
+\item Prove that the proximal gradient step decreases $F$ when the step size is at most $1/L$.
+\item Implement ADMM for the graph fused lasso on a two dimensional grid, with pixels adjacent horizontally or vertically joined by an edge and the penalty equal to the sum of absolute differences over the edges, and apply it to denoise an image.
+\item Show that EM for the Laplace prior in linear regression produces the iteratively reweighted least squares algorithm with weights $1/|\beta_j^{(k)}|$. What happens when a coefficient reaches zero?
+\end{exercises}

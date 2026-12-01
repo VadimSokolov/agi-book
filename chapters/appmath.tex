@@ -1,0 +1,115 @@
+\chapter{Mathematical Background}\label{app:math}
+
+This appendix collects the facts from probability, linear algebra, optimization and information theory that are used throughout the book. Proofs are brief or omitted; the aim is to give a single place to look up a definition or an identity.
+
+\section{Probability}
+
+\subsection{Distributions used in the book}
+
+\begin{center}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Distribution & Density or mass function & Mean, variance\\
+\midrule
+Normal $\N(\mu,\sigma^2)$ & $(2\pi\sigma^2)^{-1/2}e^{-(x-\mu)^2/(2\sigma^2)}$ & $\mu$, $\sigma^2$\\
+Gamma$(a,b)$, rate $b$ & $b^ax^{a-1}e^{-bx}/\Gamma(a)$, $x>0$ & $a/b$, $a/b^2$\\
+Inverse gamma IG$(a,b)$ & $b^ax^{-a-1}e^{-b/x}/\Gamma(a)$, $x>0$ & $\frac{b}{a-1}$, $\frac{b^2}{(a-1)^2(a-2)}$\\
+Beta$(a,b)$ & $x^{a-1}(1-x)^{b-1}/B(a,b)$, $0<x<1$ & $\frac{a}{a+b}$, $\frac{ab}{(a+b)^2(a+b+1)}$\\
+Student $t_\nu$ & $\propto(1+x^2/\nu)^{-(\nu+1)/2}$ & $0$, $\nu/(\nu-2)$\\
+Laplace$(0,b)$ & $(2b)^{-1}e^{-|x|/b}$ & $0$, $2b^2$\\
+Half Cauchy $C^+(0,1)$ & $2/(\pi(1+x^2))$, $x>0$ & undefined\\
+Dirichlet$(\alpha)$ & $\propto\prod_kx_k^{\alpha_k-1}$, $x_k>0$, $\sum_kx_k=1$ & $\alpha_k/\sum\alpha$\\
+Poisson$(\lambda)$ & $e^{-\lambda}\lambda^k/k!$, $k=0,1,\dots$ & $\lambda$, $\lambda$\\
+Pólya Gamma PG$(b,c)$ & see Chapter~\ref{ch:augmentation} & $\frac{b}{2c}\tanh\frac c2$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Conditioning a multivariate normal}
+
+If $(x,y)$ is jointly normal with means $(\mu_x,\mu_y)$ and covariance blocks $\Sigma_{xx},\Sigma_{xy},\Sigma_{yy}$, then
+\begin{equation}
+x\mid y \sim \N\big(\mu_x+\Sigma_{xy}\Sigma_{yy}^{-1}(y-\mu_y),\;\Sigma_{xx}-\Sigma_{xy}\Sigma_{yy}^{-1}\Sigma_{yx}\big).
+\end{equation}
+This single identity gives the Kalman filter, Gaussian process regression, Bayesian linear regression and the conditional distributions used in Gibbs samplers. The conditional covariance does not depend on the observed value $y$, a fact with important consequences for experimental design: for fixed hyperparameters and design, the posterior covariance and entropy, and so the information an experiment will provide, can be computed before the responses are observed.
+
+\subsection{Scale and variance mean mixtures}
+
+A random variable $X$ is a normal scale mixture if $X=\sqrt V Z$ with $Z\sim\N(0,1)$ independent of $V>0$. Its density is $\int\phi(x;0,v)\,p(v)\,dv$. The Student $t$ ($V$ inverse gamma), Laplace ($V$ exponential), logistic ($V$ related to the Kolmogorov distribution) and horseshoe ($V=\lambda^2$ with $\lambda$ half Cauchy) are examples. A variance mean mixture allows the mean to depend on $V$ as well, $X=\mu+\kappa V+\sqrt VZ$, which gives skewed and asymmetric families such as the generalized hyperbolic and the pseudo likelihoods of the hinge and check losses. The posterior of $V$ given $X$ is available in closed form for the common cases and is the source of the EM weights in Chapter~\ref{ch:fastcompute}.
+
+\subsection{Exchangeability and de Finetti}
+
+A sequence is exchangeable if its joint distribution is invariant to permutation. De Finetti's theorem says that an infinite exchangeable sequence of binary variables is a mixture of independent Bernoulli sequences: there is a random $\theta$ such that, given $\theta$, the observations are independent with success probability $\theta$. Exchangeability is the modeling assumption, and the existence of a prior on $\theta$ follows from it. The theorem justifies the Bayesian treatment of parameters and underlies the training of prior fitted networks, which see each data set as an exchangeable sequence of rows.
+
+\subsection{Laws of large numbers and the central limit theorem}
+
+For independent identically distributed $X_i$ with mean $\mu$ and variance $\sigma^2$, the sample mean converges to $\mu$ almost surely, and $\sqrt n(\bar X_n-\mu)$ converges in distribution to $\N(0,\sigma^2)$. Monte Carlo error therefore falls at a rate $n^{-1/2}$ that does not depend on dimension, although the constant may, which is why simulation methods are the tool of choice in high dimensions. For a geometrically ergodic chain with enough moments, the same holds with $\sigma^2$ replaced by the integrated autocorrelation time times the variance, so slowly mixing chains have larger Monte Carlo error.
+
+\section{Linear algebra}
+
+\subsection{Decompositions}
+
+Every real matrix has a singular value decomposition $X=UDV^\top$ with orthonormal $U,V$ and nonnegative diagonal $D$. Ridge regression, principal components, the pseudoinverse and the minimum norm solution are all expressed simply through it: the ridge fit shrinks the component along each left singular vector by $d_j^2/(d_j^2+\lambda)$, and the minimum norm least squares solution is $VD^+U^\top y$, where $D^+$ reciprocates the positive singular values and leaves zeros at zero. A symmetric positive definite matrix has a Cholesky factorization $A=LL^\top$ with lower triangular $L$, the standard way to solve systems and to sample from $\N(\mu,A)$ by $\mu+LZ$.
+
+\subsection{Matrix identities}
+
+The Woodbury identity
+\begin{equation}
+(A+UCV)^{-1} = A^{-1}-A^{-1}U(C^{-1}+VA^{-1}U)^{-1}VA^{-1}
+\end{equation}
+converts an inverse of size $p$ into one of size $n$, and is used whenever $p\gg n$ in ridge and Gaussian process computations. The matrix determinant lemma $\det(A+uv^\top)=(1+v^\top A^{-1}u)\det A$ gives rank one updates of determinants, needed for sequential marginal likelihoods.
+
+\subsection{Krylov subspaces}
+
+The Krylov subspace of order $k$ generated by a matrix $A$ and a vector $b$ is $\operatorname{span}\{b,Ab,\dots,A^{k-1}b\}$. Conjugate gradients minimizes a quadratic with a symmetric positive definite $p\times p$ matrix $A$ over successive Krylov subspaces and converges in at most $p$ steps in exact arithmetic, with error reduced by a factor depending on $\sqrt\kappa$ at each step. Partial least squares is conjugate gradients on the normal equations (Chapter~\ref{ch:dpls}).
+
+\section{Convex analysis and optimization}
+
+\subsection{Convexity}
+
+A function $f$ is convex if $f(\theta x+(1-\theta)y)\le\theta f(x)+(1-\theta)f(y)$ for all $x,y$ and $\theta\in[0,1]$. It is $\mu$ strongly convex if $f-\frac\mu2\|x\|^2$ is convex, and $L$ smooth if its gradient is $L$ Lipschitz. For smooth convex functions every stationary point is a global minimum. The condition number $\kappa=L/\mu$ governs the convergence of first order methods.
+
+\subsection{Duality}
+
+The convex conjugate is $f^\ast(y)=\sup_x\{y^\top x-f(x)\}$, and for closed convex $f$, $f^{\ast\ast}=f$. The Lagrangian dual of a constrained problem gives a lower bound on its value, with equality for a convex problem that satisfies Slater's condition. The Moreau decomposition $v=\prox_f(v)+\prox_{f^\ast}(v)$ links the proximal operators of a function and its conjugate. The hierarchical duality of Chapter~\ref{ch:regularization} expresses penalties as envelopes of quadratic functions, the conjugate view of scale mixtures.
+
+\subsection{Rates of convergence}
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.27\linewidth}p{0.28\linewidth}p{0.35\linewidth}@{}}
+\toprule
+Method & Convex, $L$ smooth & Strongly convex, $L$ smooth\\
+\midrule
+Gradient descent & $O(1/k)$ & $O((1-1/\kappa)^k)$\\
+Nesterov acceleration & $O(1/k^2)$ & $O((1-1/\sqrt\kappa)^k)$\\
+Stochastic gradient & $O(1/\sqrt k)$ & $O(1/k)$\\
+Newton's method & locally quadratic & locally quadratic\\
+EM & monotone increase of the likelihood & linear, at a rate set by the missing information\\
+\bottomrule
+\end{tabular}
+\end{center}
+The EM rate is governed by the fraction of missing information: the largest eigenvalue of $I_{\text{complete}}^{-1}I_{\text{missing}}$. When the latent variables carry little information, EM is fast; when they carry a lot, it is slow, which is why good augmentations matter.
+
+\section{Information theory}
+
+\subsection{Entropy and divergence}
+
+The entropy of a distribution $p$ is $H(p)=-\E_p\log p$, the expected code length under an optimal code. The cross entropy is $H(p,q)=-\E_p\log q$, and the Kullback Leibler divergence is $\mathrm{KL}(p\|q)=H(p,q)-H(p)\ge0$, with equality only when $p=q$. Training a classifier or a language model by cross entropy minimizes the divergence from the data distribution to the model. The mutual information $I(X;Y)=\mathrm{KL}(p_{XY}\|p_Xp_Y)$ measures the information one variable carries about another and is the basis of entropy search in Bayesian optimization.
+
+\subsection{Proper scoring rules}
+
+A scoring rule $S(q,y)$ evaluates a predictive distribution $q$ on an outcome $y$. It is proper if the expected score under $p$ is optimized by $q=p$. The log score $\log q(y)$, the Brier score and the continuous ranked probability score are proper, and the check loss is proper for quantiles. Proper scoring rules are the reason that training by log loss or check loss yields calibrated predictive distributions at the population optimum, which is the foundation of prior fitted networks and generative Bayesian computation.
+
+\subsection{The Gibbs variational principle}
+
+For any function $r$ and reference distribution $\pi_0$,
+\begin{equation}
+\log\E_{\pi_0}[e^{r}] = \sup_\pi\big\{\E_\pi[r]-\mathrm{KL}(\pi\|\pi_0)\big\},
+\end{equation}
+with the supremum attained by $\pi\propto\pi_0e^r$. This identity gives the ELBO (Chapter~\ref{ch:vi}), the Boltzmann distribution as the solution of an entropy regularized optimization (Chapter~\ref{ch:optsim}; take $\pi_0$ uniform and $r=\lambda H$), and the optimal policy of KL regularized reinforcement learning (Chapter~\ref{ch:rlhf}). It is perhaps the single most useful identity connecting Bayes, optimization and AI.
+
+\section{Markov chains}
+
+A Markov chain with transition kernel $P$ leaves $\pi$ invariant if $\pi P=\pi$. Detailed balance, $\pi(x)P(x,y)=\pi(y)P(y,x)$, is a sufficient condition and is what Metropolis Hastings enforces with the acceptance probability $\min\{1,\pi(y)q(y,x)/(\pi(x)q(x,y))\}$. An irreducible aperiodic chain with invariant distribution $\pi$ converges to $\pi$ in total variation from $\pi$ almost every starting point, and from every starting point if it is also Harris recurrent, as it is on a countable space. Uniform ergodicity means the convergence is geometric at a rate independent of the starting point, as for the Pólya Gamma sampler. Mixing time bounds, through conductance or coupling, are what make random polynomial time algorithms possible (Chapter~\ref{ch:vertical}).

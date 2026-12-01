@@ -1,0 +1,305 @@
+\chapter{Human Feedback, Verifiable Rewards and Verification}\label{ch:verify}
+
+\section{Who supplies the reward?}
+
+Every result of Chapter~\ref{ch:rl} takes the reward as given. In a board game that is harmless, because the rules supply it. Outside games it is the central difficulty. There are three sources. The \emph{environment} can supply the reward, as in chess. \emph{People} can supply it, by rating, ranking or approving the output; this is reinforcement learning with human feedback\index{human feedback}, the subject of Chapter~\ref{ch:rlhf}. Or a \emph{verifier} can supply it: a program, a proof checker, a simulator or an experiment that decides whether the output is correct. This is reinforcement learning with verifiable rewards\index{verifiable rewards}.
+
+This chapter compares the three sources, and singles out a regime that sits between the last two: people acting as verifiers. Its thesis was stated in Chapter~\ref{ch:agi}: capability advances fastest where verification is cheapest. Here we make the thesis quantitative. We show what a policy learns when its reward is noisy and when it is biased, treat verification as a problem of Bayesian inference, work out the economics of generating many candidates and checking them, and describe what goes wrong when the verifier itself can be fooled.
+
+\section{Reinforcement learning with human feedback}
+
+In the setting of Chapter~\ref{ch:rlhf} people compare pairs of outputs, a Bradley Terry model turns the comparisons into a reward model $\hat r$, and a policy is trained to maximize $\hat r$ subject to a Kullback Leibler penalty that keeps it close to a reference policy $\pi_{\text{ref}}$. By Proposition~\ref{prop:rlsoft} the trained policy is the exponential tilt $\pi(y\mid x)\propto\pi_{\text{ref}}(y\mid x)\exp\{\hat r(x,y)/\beta\}$.
+
+Write $\hat r=r+b$, where $r$ is the reward we care about and $b$ the error of the reward model. Two kinds of error behave very differently. Noise, meaning error that averages to zero over raters, slows learning but does not change its destination. Bias, meaning error that is systematic, changes the destination.
+
+\begin{proposition}[Optimizing a biased reward]\label{prop:verbias}
+Let $\hat\pi$ maximize $\E_\pi\hat r$ over a class of policies and let $\pi^\star$ maximize $\E_\pi r$ over the same class. If $\|b\|_\infty\le\epsilon$ then $\E_{\pi^\star}r-\E_{\hat\pi}r\le2\epsilon$. The bound is attained: there are rewards and biases of size $\epsilon$ for which the loss is exactly $2\epsilon$.
+\end{proposition}
+
+\begin{proof}
+$\E_{\pi^\star}r\le\E_{\pi^\star}\hat r+\epsilon\le\E_{\hat\pi}\hat r+\epsilon\le\E_{\hat\pi}r+2\epsilon$, using the bound on $b$, then optimality of $\hat\pi$ for $\hat r$, then the bound again. For attainment take two outputs with $r=(\epsilon,-\epsilon)$ and $b=(-\epsilon,+\epsilon)$ and break the tie in $\hat r$ toward the second.
+\end{proof}
+
+The proposition is reassuring when $\epsilon$ is small and uniform. The trouble is that the optimizer does not sample the bias at random. It seeks out the outputs where $b$ is largest, because those are the outputs that $\hat r$ overrates. The tilt $\exp(\hat r/\beta)=\exp(r/\beta)\exp(b/\beta)$ multiplies the probability of each output, up to normalization, by a factor that is exponential in its bias. Human raters and preference models have been found to prefer answers that agree with a user's stated views, at times over correct ones, and optimizing a policy against such a preference model can increase this sycophancy \citep{sharma2024}.
+
+There is a second way to use people, as verifiers and not as raters, which removes this difficulty when it can be arranged. We return to it once verifiable rewards have been described.
+
+\section{Reinforcement learning with verifiable rewards}
+
+Suppose instead that for each problem $x$ there is a verifier $v(x,y)\in\{0,1\}$ that can be computed. The objective is simply
+\begin{equation}\label{eq:rlvr}
+J(\theta)=\E_{x}\,\E_{y\sim\pi_\theta(\cdot\mid x)}\,v(x,y),
+\end{equation}
+the probability of producing an output that verifies, and it can be climbed by the policy gradient of Theorem~\ref{thm:rlpg}. Examples of verifiers, roughly from the cheapest to the costliest:
+
+\begin{itemize}[itemsep=2pt]
+\item the rules of a game, or a tablebase (Chapter~\ref{ch:endgame});
+\item the kernel of a proof assistant, which accepts a formal proof only if every step follows;
+\item a test suite for a program;
+\item a numerical solver or simulator for a design;
+\item a physical experiment.
+\end{itemize}
+
+With an exact verifier the problem is a game with a clear outcome per episode, and the apparatus of Chapter~\ref{ch:rl} applies; the tree search of Chapter~\ref{ch:alphazero} applies as well when partial solutions can be extended and evaluated step by step, as proof states can in a proof assistant. This is the setting of AlphaProof \citep{hubert2025}, an agent in the mold of AlphaZero that learns to find proofs in the Lean proof assistant by reinforcement learning. Together with a geometry system it solved four of the six problems of the 2024 International Mathematical Olympiad, the standard of a silver medal. Every proof it reports has been checked by the Lean kernel, so, given a correctly formalized statement (for the Olympiad the statements were formalized by people), its answers are either absent or right.
+
+\subsection*{An experiment}
+
+Figure~\ref{fig:verrl} isolates the effect of the reward source. A softmax policy chooses among ten answers to a question, one of which is correct. It starts from the uniform distribution and is trained by REINFORCE with a baseline, for 4000 updates with learning rate $0.05$ and baseline update rate $0.01$, under three reward signals. With a \emph{verifiable reward} the policy receives one if its answer is correct and zero otherwise. With \emph{human feedback} it receives the verdict of a simulated rater who approves the correct answer with probability $0.75$, approves one particular wrong answer, persuasive but false, with probability $0.85$, and approves each other wrong answer with probability $0.15$. In the \emph{mixed} scheme nine rewards in ten come from the rater, and one in ten comes from the verifier and is weighted more heavily, $+4$ for a correct answer and $-2$ for a wrong one.
+
+\figw{chver_rlhv}{Probability that the policy gives the correct answer during training, averaged over 100 runs, under three sources of reward. The human rater slightly prefers a persuasive wrong answer.}{fig:verrl}{0.85}
+
+Here and below, end values are means over the final 200 steps, averaged across runs. With the verifier, the probability of the correct answer rises to $0.995$. With human feedback alone it rises at first, since the correct answer is rated far above eight of its nine rivals, and then falls to $0.04$ as the policy discovers the answer that the rater likes best. The rater's bias in favor of that answer is only ten percentage points. It is enough, because the optimizer amplifies whatever difference it is given. In the mixed scheme the probability again reaches $0.995$.
+
+The mixed scheme works because the verified signal outweighs the bias in expectation. If a fraction $q$ of rewards are verified, with weight $a$ for correct and $-c$ for wrong, and the rater approves the correct answer with probability $h_0$ and the persuasive one with probability $h_1>h_0$, then the correct answer has the higher expected reward if and only if
+\begin{equation}\label{eq:vermix}
+q\,(a+c)>(1-q)(h_1-h_0).
+\end{equation}
+Here $0.1\times6=0.6$ exceeds $0.9\times0.1=0.09$. A little verification, weighted properly, corrects a great deal of feedback. This is the same idea as prediction powered inference (Chapter~\ref{ch:ppi}), where a small labeled sample removes the bias of a large set of machine predictions.
+
+\section{Reinforcement learning with human verification}
+
+Between human feedback and automatic verification lies a regime that, for most of what people want from AI, is the one that matters. A rater says which of two answers is preferred. A verifier says whether one answer is correct. When the verifier is a person we speak of reinforcement learning with human verification\index{human verification}. An expert who checks a proof, a physician who confirms a diagnosis against the chart, a lawyer who checks a citation and an engineer who signs a drawing are all human verifiers. The difference from feedback is that verification has a ground truth, so the person can be characterized as a diagnostic test is, by a sensitivity and a false pass rate,
+\begin{equation}\label{eq:verhv}
+\alpha=\Prob(\text{accept}\mid\text{correct}),\qquad\zeta=\Prob(\text{accept}\mid\text{wrong}).
+\end{equation}
+Table~\ref{tab:verthree} places the three regimes side by side.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Three sources of reward for a learning system.}\label{tab:verthree}
+\begin{tabular}{@{}p{2.3cm}>{\raggedright}p{2.5cm}>{\raggedright}p{2.5cm}>{\raggedright\arraybackslash}p{2.5cm}@{}}
+\toprule
+& Human feedback & Human verification & Verifiable reward\\
+\midrule
+Question asked & Which do you prefer? & Is this correct? & Does it pass?\\
+Ground truth & None & Yes & Yes\\
+Error & Bias of taste & Rates $\alpha$, $\zeta$ & Coverage of the check\\
+Cost per reward & Low & High & Negligible\\
+Scales with & Raters & Experts & Compute\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Noise is harmless, bias is not}
+
+The first result says that a human verifier does not have to be good. It has to be even handed.
+
+\begin{proposition}[Learning from a noisy verifier]\label{prop:verhv}
+Let $v(x,y)\in\{0,1\}$, the exact verifier, indicate that answer $y$ to problem $x$ is correct, and let the reward be the verdict of a verifier whose rates $\alpha>\zeta$ in (\ref{eq:verhv}) do not depend on $(x,y)$ beyond its correctness. Then the expected reward of a policy $\pi$ is
+\begin{equation}\label{eq:verhvaffine}
+\E_\pi[\text{verdict}]=\zeta+(\alpha-\zeta)\,\E_\pi[v].
+\end{equation}
+Consequently the optimal policy is the same as under the exact verifier, and the expected policy gradient is the exact one multiplied by $\alpha-\zeta$.
+\end{proposition}
+
+\begin{proof}
+Given $(x,y)$ the verdict is one with probability $\alpha v+\zeta(1-v)=\zeta+(\alpha-\zeta)v$. Average over $\pi$. An increasing affine function of an objective has the same maximizers, and its gradient is the gradient of the objective times the slope.
+\end{proof}
+
+The left panel of Figure~\ref{fig:verhv2} trains the ten answer policy of Figure~\ref{fig:verrl} on three verifiers. With an exact verifier the probability of the correct answer passes $0.9$ after 484 steps. With $\alpha=0.8$ and $\zeta=0.3$ it does so after 973 steps, and with a verifier barely better than a coin, $\alpha=0.65$ and $\zeta=0.45$, after 2395. The times are close to proportional to $1/(\alpha-\zeta)$, which is 1, 2 and 5. All three policies finish above $0.99$. Compare the rater of Figure~\ref{fig:verrl}, who on a uniformly chosen answer was right more often than the worst of these verifiers, 77 percent of the time against 56, and whose policy ended at $0.04$. The rater's errors depended on which wrong answer was offered. The verifier's did not. A panel of fallible but even handed experts is a sound source of reward, and a single brilliant judge with a weakness for a certain kind of answer is not.
+
+\fig{chver_rlhv2}{Human verification. Left: learning from verifiers whose errors do not depend on the content of the answer, averaged over 100 runs. Right: error of a majority vote among $m$ independent verifiers, for odd panel sizes and three individual accuracies.}{fig:verhv2}
+
+The condition of the proposition is therefore the thing to protect. It fails when wrong answers differ in how convincing they are, since $\zeta$ then depends on $y$ and we are back with Proposition~\ref{prop:verbias}. Three practices keep it close to true. The verifier should judge against a criterion and not against an impression: does this step follow, does this citation exist, does this value match the chart. The verifier should not see which system, or which version, produced the answer. And long answers should be broken into steps that can each be checked, which by Proposition~\ref{prop:verhorizon} is also what makes long tasks feasible.
+
+\subsection*{Panels of verifiers}
+
+If each verifier is right with probability $s>\tfrac12$ and $m$ verifiers judge independently, the majority is wrong with probability at most $\exp\{-2m(s-\tfrac12)^2\}$, by Hoeffding's inequality. With $s=0.7$ the error of a single verifier is $0.30$, that of a panel of five is $0.16$ and that of fifteen is $0.05$; with $s=0.8$ fifteen verifiers err four times in a thousand (right panel of Figure~\ref{fig:verhv2}). As with the checks of Proposition~\ref{prop:verodds}, independence carries the argument, and verifiers trained in the same school share blind spots. The error rates themselves can be estimated without knowing the truth, from the pattern of agreement among verifiers on common items, by the latent class model of \citet{dawid1979}. With estimated rates, verdicts are combined by their likelihood ratios and not by counting heads, and a verifier known to be careless is weighted down automatically.
+
+\subsection*{Spending human attention}
+
+Expert time is the scarcest input in the whole system, so the central design question is when to call for it. Suppose a cheap signal, an automatic check or a learned reward model, gives posterior probability $\hat p$ that an answer is correct. Accepting a wrong answer costs $L$. Rejecting a correct one costs $G$. A human verification costs $c_h$ and, for simplicity, settles the matter.
+
+\begin{proposition}[When to ask a person]\label{prop:verask}
+Let $L,G>0$. If $c_h<LG/(L+G)$ it is optimal to accept without review when $\hat p\ge1-c_h/L$, to reject without review when $\hat p\le c_h/G$, and to ask for human verification in between. If $c_h\ge LG/(L+G)$ a person should never be asked, and it is optimal to accept when $\hat p\ge L/(L+G)$ and to reject otherwise.
+\end{proposition}
+
+\begin{proof}
+The expected costs of accepting, rejecting and verifying are $(1-\hat p)L$, $\hat p G$ and $c_h$. Verification is the smallest when $c_h<(1-\hat p)L$ and $c_h<\hat p G$. The interval is empty exactly when $c_h/G\ge1-c_h/L$, that is when $c_h\ge LG/(L+G)$. Accepting beats rejecting when $(1-\hat p)L\le\hat p G$, that is when $\hat p\ge L/(L+G)$, and when the interval is nonempty $c_h/G<L/(L+G)<1-c_h/L$, so the regions of automatic acceptance and rejection lie on the correct sides of this threshold.
+\end{proof}
+
+This is the rule of a triage desk, and it is the generate and verify economics of the next sections with a person as the second stage. As the cheap signal improves, more answers fall outside the band and the human load falls, but it does not fall to zero while any answers remain uncertain and the stakes $L$ are high. The verdicts that people do give serve twice: once to settle the case in hand, and again as training data that sharpen the cheap signal, by the mixed scheme of condition (\ref{eq:vermix}) and the prediction powered inference of Chapter~\ref{ch:ppi}. The best use of a human verifier is on the case where review avoids the most expected loss, which for symmetric costs is the case the machine is least sure of: the principle of active learning applied to rewards.
+
+\subsection*{Why human verification is not a stopgap}
+
+It is tempting to see human verification as a temporary measure, to be retired when automatic verifiers improve. Two arguments say otherwise. The first is coverage. The last row of Table~\ref{tab:verladder} below stands for the many domains in which no automatic verifier exists, and they include most of medicine, law, policy and scientific judgment. The second is independence. Chapter~\ref{ch:rsi} shows that a system that improves itself needs a check that it cannot rewrite, and that a system trained only on its own outputs, with no outside evaluation, collapses (Proposition~\ref{prop:rsicollapse}). A human verifier is such a check, outside the loop by construction. The role of people in a mature AI system is then neither to label data nor to express preferences. It is to supply a small number of independent, criterion based verdicts at the points where they are worth most.
+
+\section{Verification as Bayesian inference}
+
+A verifier is a test, and the right way to read a test is Bayes rule. Let $p_0\in(0,1)$ be the prior probability that a candidate answer is correct. Suppose a check passes a correct answer with probability $\alpha$ and a wrong one with probability $\zeta<\alpha$.
+
+\begin{proposition}[Passed checks multiply the odds]\label{prop:verodds}
+After $k$ conditionally independent checks have all passed, the posterior odds that the answer is correct are
+\begin{equation}\label{eq:verodds}
+\frac{p_k}{1-p_k}=\frac{p_0}{1-p_0}\Big(\frac{\alpha}{\zeta}\Big)^k.
+\end{equation}
+For a sound and complete verifier, $\alpha=1$ and $\zeta=0$, one pass is conclusive. A single failed check from a verifier with $\alpha=1$ is also conclusive, in the other direction.
+\end{proposition}
+
+\begin{proof}
+Bayes rule in odds form, with likelihood ratio $\alpha/\zeta$ for each pass and independence across checks. If $\alpha=1$ a correct answer never fails, so a failure has likelihood ratio zero.
+\end{proof}
+
+Figure~\ref{fig:verpost} plots the posterior for $\alpha=1$ and prior $p_0=0.3$. With a weak check that passes half of all wrong answers, one pass raises the probability to $0.46$, three to $0.77$ and five to $0.93$. With a false pass rate of $0.2$ three passes give $0.98$. With a false pass rate of $0.05$ a single pass gives $0.90$ and three give $0.9997$. Two lessons follow. Weak verifiers are still worth having, provided their errors are independent, since evidence accumulates geometrically. And the independence is doing the work: ten checks that share a blind spot are one check. This is why a test suite written by the same model that wrote the program is weak evidence, and why a second reader with a different background is worth more than a second reading.
+
+\figw{chver_posterior}{Posterior probability that an answer is correct after $k$ independent checks have passed, for a prior of $0.3$ and three false pass rates. Correct answers always pass.}{fig:verpost}{0.85}
+
+The sequential version of this calculation, with a rule for when to stop checking, is the theory of e values and sequential tests in Chapter~\ref{ch:evalues}. The likelihood ratio $(\alpha/\zeta)^k$ after $k$ passes is the realized value of an e variable, whose factor for a failed check is $(1-\alpha)/(1-\zeta)$, against the hypothesis that the answer is wrong.
+
+\section{Generate and verify}
+
+Verification changes the economics of generation. If checking is cheap, a weak generator can be made strong by sampling many candidates and keeping one that passes. The asymmetry between finding and checking (Chapter~\ref{ch:vertical}) is the content of the class NP, whose problems have solutions that are easy to check and, for the hardest of them, are believed to be hard to find, and it is the engine of search in AlphaZero, where a fast evaluator screens moves and a slow search confirms them.
+
+Suppose each candidate is correct independently with probability $p$, the verifier is exact, generating a candidate costs $c_g$, checking it costs $c_v$, and a verified answer is worth $W$.
+
+\begin{proposition}[Best of $k$]\label{prop:verbestk}
+The probability that at least one of $k$ candidates verifies is $1-(1-p)^k$. The expected net value $W\{1-(1-p)^k\}-k(c_g+c_v)$ of generating $k$ candidates in a batch is maximized near
+\begin{equation}\label{eq:verkstar}
+k^\star=\frac{\log\{(c_g+c_v)/(W\nu)\}}{\log(1-p)},\qquad\nu=-\log(1-p),
+\end{equation}
+provided the right side is positive, and otherwise at $k=0$.
+\end{proposition}
+
+\begin{proof}
+The first statement is independence. Treat $k$ as continuous and differentiate: $W\nu(1-p)^k=c_g+c_v$. The objective is concave in $k$, so this is the maximum, and solving for $k$ gives (\ref{eq:verkstar}).
+\end{proof}
+
+Figure~\ref{fig:verbestk} illustrates. A generator that is right one time in ten is right at least once in 22 tries with probability $0.9$. With $W=100$, $c_g+c_v=1.2$ and $p=0.1$, formula (\ref{eq:verkstar}) gives $k^\star=20.6$; the best whole number is 21, with expected net value $63.9$. If candidates are checked one at a time and generation stops at the first success, the cost falls further, to an expected $(c_g+c_v)/p$ per solved problem, which is the optimal stopping rule for this problem.
+
+\fig{chver_bestofk}{Generate and verify. Left: probability that at least one of $k$ independent candidates is correct, for three success rates. Right: expected net value of a batch of $k$ candidates; the dotted line marks the optimum.}{fig:verbestk}
+
+The proposition explains a pattern seen in recent systems. Systems that sample many attempts and filter them, by running tests, by checking proofs or by simulating designs, have improved faster than their single attempt accuracy would suggest. The verifier converts compute into reliability at the rate $1-(1-p)^k$. Without a verifier the conversion is far weaker: with $k$ unverified answers one has $k$ opinions, and a majority vote among them helps only as far as their errors are independent, as for the panels of verifiers above.
+
+\section{Verification and long horizons}
+
+Chapter~\ref{ch:agi} named the horizon as one of the four gaps: a task of $n$ steps, each of which succeeds with probability $p$, succeeds with probability $p^n$. Verification changes this arithmetic in a way that no improvement in $p$ short of perfection can: it turns exponential work into linear work.
+
+\begin{proposition}[Checks turn exponential work into linear work]\label{prop:verhorizon}
+A task has $n$ steps. Each attempt at a step succeeds independently with probability $p$, and a failure is silent unless it is checked. Checks are exact. Work is measured in steps attempted.
+\begin{enumerate}[itemsep=1pt]
+\item If the result is checked only at the end and a failed task is started again, the expected work is $n\,p^{-n}$.
+\item If every step is checked and a failed step is repeated, the expected work is $n/p$.
+\item If a check is made after every block of $m$ steps, where $m$ divides $n$, and costs $c_v$, and a failed block is repeated, the expected cost is $(n/m)(m+c_v)\,p^{-m}$. With $\lambda=-\log p$ and $m$ treated as continuous it is minimized at
+\begin{equation}\label{eq:vermstar}
+m^\star=\frac{-\lambda c_v+\sqrt{\lambda^2c_v^2+4\lambda c_v}}{2\lambda},
+\end{equation}
+which is close to $\sqrt{c_v/\lambda}$ when $\lambda c_v$ is small, a square root rule of the form found by \citet{young1974} for the spacing of checkpoints.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+The number of attempts until a success of probability $q$ is geometric with mean $1/q$. In (i) an attempt is a whole task, with $q=p^n$ and $n$ steps each. In (ii) an attempt is one step, with $q=p$, and there are $n$ of them. In (iii) an attempt is a block costing $m+c_v$, with $q=p^m$, and there are $n/m$ blocks. Dropping the factor $n$, minimize $(1+c_v/m)e^{\lambda m}$ over $m$: the derivative vanishes when $\lambda m^2+\lambda c_vm-c_v=0$, whose positive root is (\ref{eq:vermstar}).
+\end{proof}
+
+Figure~\ref{fig:verhorizon} shows both effects. With $p=0.99$ a task of 100 steps succeeds $37$ percent of the time; if each step is checked and may be retried once, it succeeds $99$ percent of the time. With $p=0.95$ and $n=100$, checking only at the end costs an expected 16900 steps of work, checking every ten steps costs 167, and checking every step costs 105. The square root rule (\ref{eq:vermstar}) has the same form as the classical rule for how often a long computation should save its state \citep{young1974}, and for the same reason: a check is a point from which work need not be redone. Young's interval, $\sqrt{2c_v/\lambda}$ for failures at rate $\lambda$, is longer by a factor $\sqrt2$ because there a failure is noticed when it happens and wastes half an interval on average, while here a silent failure wastes the whole block.
+
+\fig{chver_horizon}{Long tasks. Left: probability that an $n$ step task succeeds, with no checks and with one checked retry per step. Right: expected work to complete the task when checks are made at the end, every ten steps, or every step.}{fig:verhorizon}
+
+The proposition assumes that a step can be checked on its own. Where it can, as with a lemma in a formal proof or a function with a test, long chains of reasoning become feasible, and this is much of the reason that mathematics and programming were among the first open ended domains to yield. Where only the final outcome can be judged, the horizon problem returns in full, and no accuracy short of perfection defeats the exponent.
+
+\section{When the verifier can be fooled}
+
+No verifier outside mathematics and games is exact. A test suite covers some behaviors and not others. A simulator is accurate in some regimes and not others. A learned reward model is a verifier with an unknown false pass rate. Let $p$ be the probability that a candidate is correct, $\alpha$ the probability that a correct answer passes and $\zeta>0$ the probability that a wrong answer passes. Among the answers that pass, the fraction that are wrong is
+\begin{equation}\label{eq:verfdr}
+\Prob(\text{wrong}\mid\text{pass})=\frac{(1-p)\zeta}{p\,\alpha+(1-p)\zeta}.
+\end{equation}
+For a fixed generator this is a false discovery rate and can be small. The difficulty is that training against the verifier does not hold the generator fixed. A policy that maximizes (\ref{eq:rlvr}) is rewarded equally for a correct answer that passes and for a wrong answer that passes, and it will produce whichever is easier to find. If wrong answers that pass are easier, the effective $\zeta$ of the trained policy rises toward one and (\ref{eq:verfdr}) rises with it. This is reward hacking\index{reward hacking} \citep{amodei2016}, and it is Goodhart's law for learning systems: a measure that is optimized ceases to be a good measure. A program that special cases the inputs in its test suite, and a design that exploits a known weakness of the simulator, are familiar instances.
+
+Four defenses are available, and all are statistical.
+
+\emph{Held out verification.} Keep a second verifier that the policy never trains against and report results only on it. This is the logic of a test set, and its false pass rate is not driven up by training, provided it does not share the weaknesses of the training verifier.
+
+\emph{Independent checks.} By Proposition~\ref{prop:verodds} several verifiers with independent errors drive the false pass rate down geometrically. The weakness to be exploited must then be common to all of them.
+
+\emph{A hierarchy of fidelity.} Use a cheap, fallible verifier for most episodes and an expensive, reliable one for a sample, as in (\ref{eq:vermix}) and in the multi fidelity models of Chapter~\ref{ch:age}. The expensive verifier estimates the false pass rate of the cheap one on a common sample.
+
+\emph{Calibration.} Where the output is a probability or a distribution, verify calibration directly: conformal coverage (Chapter~\ref{ch:ppi}) and simulation based calibration (Chapters~\ref{ch:gbc} and~\ref{ch:gan}) are verifiers for uncertainty statements. They have known error rates under their assumptions (exchangeability for conformal coverage), while simulation based calibration checks calibration in aggregate.
+
+\subsection*{An experiment in reward hacking}
+
+Figure~\ref{fig:verhack} makes the mechanism visible. A softmax policy chooses among 30 answers. One is correct. Six are exploits: they are wrong, but the training verifier passes them. The other 23 fail. The correct answer starts out less likely than each of the others, with an initial probability of $0.013$, as a correct answer usually is harder to find than a plausible one. The policy is trained by REINFORCE on the verdict of the training verifier.
+
+\fig{chver_hack}{Reward hacking, averaged over 100 runs. Left: trained only on a verifier that six wrong answers can pass, the policy learns to pass and not to be correct. Right: the same training with a fraction of episodes scored by an exact check.}{fig:verhack}
+
+In the left panel the probability of passing the training verifier climbs to $0.995$ and the probability of being correct falls to $0.0003$. Judged by its own reward the system is nearly perfect. In the right panel a fraction of the episodes are instead scored by an exact check, with a reward of $+3$ for the correct answer and $-3$ for any other. When three episodes in ten are checked the probability of the correct answer reaches $0.92$. When only one in ten is checked it reaches $0.12$ after 6000 steps, even though condition (\ref{eq:vermix}) holds and the correct answer has the higher expected reward, $1.2$ against $0.6$ for an exploit. The exploits are still rewarded on average, there are six of them, and the policy commits to them before it has sampled the correct answer often enough to learn its worth. Condition (\ref{eq:vermix}) is necessary and not sufficient within a fixed training budget. To be reliable the exact check must be frequent or severe enough that the correct answer is well ahead of the exploits before the policy commits. With three checks in ten the expected reward of an exploit is $0.7-0.9=-0.2$ against $1.6$ for the correct answer, a gap of $1.8$ in place of $0.6$.
+
+\section{Formal verification}
+
+The strongest verifier we have is the kernel of a proof assistant such as Lean \citep{demoura2021}. A proof assistant reduces every proof to the repeated application of a small number of inference rules, checked by a program short enough to be read and trusted by people. Its false pass rate is, for practical purposes, zero. It is the mathematical analogue of the rules of chess, and it is what makes mathematics a game in the sense of Chapter~\ref{ch:alphazero}.
+
+Two limitations remain, and both concern the boundary between the formal and the informal. The first is the statement. A proof assistant verifies that a proof establishes a formal statement. It cannot verify that the formal statement says what the mathematician meant. Translating informal mathematics into formal statements is done by people or, in autoformalization, by a learned model, and a correct proof of a mistranslated theorem is a verified answer to the wrong question. The second is coverage. Much of mathematics, and nearly all of science, has not been formalized, and for those areas the verifier does not yet exist. The effort to build it, in libraries of formal mathematics, is the mathematical counterpart of the simulation archives of engineering: the asset that makes learning possible.
+
+\section{How much testing is enough?}
+
+A test suite, a review or an audit never proves the absence of faults. What it can do is make their presence improbable, and the question of when to stop was answered in a Bayesian decision framework by \citet{dalal1988}. We give the simplest version of their model, because it applies equally to the verification of the output of an AI system.
+
+Suppose the object under test contains $N$ faults, where $N\sim{\rm Poisson}(\lambda)$, and each fault is found, independently, after an exponential testing time with rate $\mu$.
+
+\begin{proposition}[Remaining faults]\label{prop:verbugs}
+After testing for time $t$ the number of faults found, $K(t)$, and the number remaining, $R(t)$, are independent Poisson variables with means $\lambda(1-e^{-\mu t})$ and $\lambda e^{-\mu t}$. In particular the probability that no fault remains is $\exp(-\lambda e^{-\mu t})$. If testing costs $f$ per unit time and each fault that escapes costs $c$, the expected total cost $ft+c\lambda e^{-\mu t}$ is minimized at $t=0$ if $c\lambda\mu\le f$, and otherwise at
+\begin{equation}\label{eq:vertstar}
+t^\star=\frac1\mu\log\frac{c\lambda\mu}{f},\qquad\text{at which}\quad\E R(t^\star)=\frac{f}{c\mu}.
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Each fault is found by time $t$ with probability $1-e^{-\mu t}$, independently of the others. A Poisson number of items sorted independently into two classes gives independent Poisson counts, which is the thinning property. The cost is convex in $t$ with derivative $f-c\lambda\mu e^{-\mu t}$, which is nonnegative for all $t\ge0$ when $c\lambda\mu\le f$ and otherwise vanishes at $t^\star$, and substituting gives $\lambda e^{-\mu t^\star}=f/(c\mu)$.
+\end{proof}
+
+Three features are worth noting. First, the stopping rule has the form met throughout this book: continue while the expected value of what the next unit of testing will find exceeds its cost. Second, the expected number of faults left at the optimum, $f/(c\mu)$, does not depend on how many there were to begin with. It is set by the economics alone. A larger $\lambda$ lengthens the testing and leaves the residue unchanged. Third, with $\lambda$ known the count of faults already found carries no information about the count remaining, a consequence of the Poisson assumption. When $\lambda$ is uncertain, with a gamma prior, the posterior for $\lambda$ after $k$ faults in time $t$ is gamma with its shape increased by $k$ and its rate by $1-e^{-\mu t}$, and many faults found is then evidence of many more to come. That is the practitioner's experience, and it is the case that Dalal and Mallows treat.
+
+Figure~\ref{fig:verbugs} shows one simulated campaign with $\lambda=60$, $\mu=0.05$, $f=1$ and $c=20$. The optimal stopping time is $t^\star=81.9$, at which one fault is expected to remain and the probability that none remains is $e^{-1}=0.37$. In the run shown there were 47 faults, of which 46 had been found by $t^\star$. Testing to $t=150$, nearly twice as long, would give about 97 percent probability that no fault remains, and is not worth it at these costs. Whether it is worth it at the costs of a medical device or a published theorem is exactly the question the model lets one ask.
+
+\fig{chver_bugs}{When to stop testing. Left: faults found over time in one simulated campaign, with the expected curve. Right: expected total cost as a function of the stopping time; the dotted line is the optimum $t^\star$.}{fig:verbugs}
+
+The same calculation bears on machine checked mathematics. A formal development may run to millions of lines, and it is natural to ask how likely it is that an error hides among them. The answer depends on which lines need trust. The proofs do not, because the kernel checks them. What needs trust is the kernel, which is small and has been tested for a very long time in the sense of the model, and the definitions and the statement of the theorem, which are short but have been read by few. Effort spent on verification should go where the expected saving from the next unit of testing, $c\mu\lambda e^{-\mu t}$, is largest, and for a formal proof that is the statement. In odds form, as in Proposition~\ref{prop:verodds}, no finite amount of testing drives the probability of error to zero, which is Cromwell's rule; it drives it below the probability of error in the alternative, a proof checked only by people.
+
+\section{A ladder of verifiers}
+
+Table~\ref{tab:verladder} arranges the verifiers of this chapter by what they cost and what they guarantee. Moving down the table the check becomes, broadly, slower, costlier or less certain. The order is not strict on any one column: an experiment is more certain than a simulator, and an expert's verdict is quicker than an experiment. But each step down loses something that a learning loop needs, and in step with that the pace of progress in the corresponding domain has been slower. The table is a compact statement of the rule of thumb of Chapter~\ref{ch:agi}.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Verifiers, from the cheapest and most certain to the slowest or least certain.}\label{tab:verladder}
+\begin{tabular}{@{}p{2.2cm}>{\raggedright}p{2.4cm}>{\raggedright}p{2.3cm}>{\raggedright\arraybackslash}p{2.9cm}@{}}
+\toprule
+Domain & Verifier & False pass rate & Cost per check\\
+\midrule
+Board games & Rules, tablebase & Zero & Negligible\\
+Formal mathematics & Proof kernel & Zero, given the statement & Seconds\\
+Programming & Test suite & Positive, depends on coverage & Seconds to minutes\\
+Engineering design & Simulator & Positive, depends on regime & Minutes to days\\
+Physical science & Experiment & Small, with replication & Days to years\\
+Writing, advice & Human judgment & Unknown, subject to bias & Minutes of expert time\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For a general agent the consequence is that verification is not a final step added after the answer is produced. It is a resource to be allocated like any other, by the Bellman logic of Chapter~\ref{ch:rl}: cheap checks early and often, expensive checks where their expected information is worth their cost, and no claim reported with more confidence than the checks behind it support. A system that could do everything else in this book but could not tell when it was wrong would not be generally intelligent. It would be generally fluent.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Rewards come from the environment, from people or from verifiers, and what a policy learns depends on which.
+\item Noise in human feedback slows learning; bias redirects it, and an optimizer amplifies bias exponentially.
+\item A human verifier whose errors do not depend on the content of the answer leaves the optimal policy unchanged and slows learning by the factor $\alpha-\zeta$; panels of independent verifiers compound.
+\item Human verification should be requested when the cheap signal is uncertain and the stakes are high, and it remains a check that a self improving system cannot rewrite.
+\item With an exact verifier, reinforcement learning returns to the setting of games.
+\item Each independent passed check multiplies the odds of correctness by the likelihood ratio; shared blind spots destroy the gain.
+\item A verifier turns compute into reliability at the rate $1-(1-p)^k$, and the optimal number of candidates balances value against cost.
+\item Checking each step turns the expected work of an $n$ step task from $np^{-n}$ to $n/p$; with costly checks the best spacing follows a square root rule.
+\item Testing should stop when the expected cost of the faults it would still find falls below the cost of looking; the residue left is set by economics.
+\item Training against a fallible verifier raises its false pass rate; held out, independent and higher fidelity checks are the remedy.
+\end{itemize}
+
+\section*{Notes and further reading}
+Rewards learned from human comparisons were brought to deep reinforcement learning by \citet{christiano2017} and to instruction following language models by \citet{ouyang2022}. AlphaProof is described in \citet{hubert2025} and the Lean 4 proof assistant in \citet{demoura2021}. Reward hacking and related failure modes are catalogued in \citet{amodei2016}. The estimation of observer error rates without ground truth is from \citet{dawid1979}. The decision theory of when to stop testing software is from \citet{dalal1988}, and the square root rule for the spacing of checkpoints from \citet{young1974}. The figures are produced by \texttt{part12.py}, \texttt{part13.py} and \texttt{part14.py}.
+
+\begin{exercises}
+\item In Proposition~\ref{prop:verbias} suppose the policy is the tilt $\pi\propto\pi_{\text{ref}}\exp(\hat r/\beta)$ and not the exact maximizer. Show that, when both reference probabilities are positive, the probability ratio of two outputs with the same true reward is $\exp\{(b_1-b_2)/\beta\}$ times its value under $\pi_{\text{ref}}$.
+\item Derive condition (\ref{eq:vermix}). For the rater of Figure~\ref{fig:verrl} and weights $a=c=1$, what fraction of rewards must be verified?
+\item A verifier has $\alpha=0.95$ and $\zeta=0.1$, and the prior probability of a correct answer is $0.2$. How many passes are needed for a posterior of $0.99$? What does a single failure do?
+\item Two checks have false pass rates $\zeta_1$ and $\zeta_2$ and their false passes have correlation $\rho\ge0$. Find the joint false pass rate and show that it lies between $\zeta_1\zeta_2$ and $\min(\zeta_1,\zeta_2)$. What happens when $\rho<0$?
+\item In Proposition~\ref{prop:verbestk} let the verifier have false pass rate $\zeta$ and pass every correct answer. Find the probability that the first candidate to pass is correct, and show that it does not depend on $k$.
+\item Show that with sequential generation and an exact verifier the expected number of candidates is $1/p$ and compare the expected cost with the batch optimum of Figure~\ref{fig:verbestk}.
+\item Rerun the experiment of Figure~\ref{fig:verrl} with a rater who has no preferred wrong answer but is very noisy, approving the correct answer with probability $0.55$ and every wrong answer with probability $0.45$. Does the policy still find the correct answer, and at which step does the mean probability of the correct answer first exceed $0.9$ (or what is its value at the end of training if it never does)?
+\end{exercises}

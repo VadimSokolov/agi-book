@@ -1,0 +1,250 @@
+slug: agi_book                     # lowercase letters, digits and underscores; also the name of the book's page on the site
+title: "AGI"
+subtitle: "Algorithms, Learning and Architectures"
+authors:
+  - given: "Nick"
+    family: "Polson"
+    orcid: ""                    # 0000-0000-0000-0000; optional, leave it empty when the author has none (nobody is asked for one)
+    affiliation: "Booth School of Business, University of Chicago"
+  - given: "Vadim"
+    family: "Sokolov"
+    orcid: "0000-0002-6618-2965"
+    affiliation: "George Mason University"
+credit_names: "Polson and Sokolov"   # how a citation names the authors
+year: 2026
+edition: "1"
+version: "1.0.0"                 # the release tag is v<version>
+date_released: "2026-12-01"             # YYYY-MM-DD, set at release
+publisher: "Independently published"   # the imprint KDP shows for a free KDP ISBN
+doi: "10.5281/zenodo.24721640" # this edition's DOI; zenodo.py reserve writes it before the final build
+license_text: CC-BY-4.0          # text, figures and PDF
+license_code: MIT
+repository: https://github.com/VadimSokolov/agi-book   # the public repository (authors' choice: repository agi-book, slug agi_book, as gbc-book)
+site_page: https://vsokolov.org/books/agi_book/    # the book page on the website; its PDF link is the GitHub release asset
+language: en
+print_url: ""                    # where to buy the printed book (optional)
+html_url: ""                     # LaTeX book: no HTML edition
+cover_image: pdf/cover.jpg       # front cover image, cut from the wrap with kdp.py front
+pdf: pdf/agi_book.pdf            # the released PDF; bookrepo.py pdf copies the build here
+keywords:                        # 5 to 12 search terms
+  - artificial general intelligence
+  - Bayesian inference
+  - reinforcement learning
+  - Bellman equation
+  - generative Bayesian computation
+  - transformers as kernel smoothers
+  - mixture of experts
+  - shrinkage priors
+  - Pólya Gamma augmentation
+  - AlphaZero
+  - verifiable rewards
+  - recursive self improvement
+short_description: "A Bayesian account of artificial general intelligence: the ideal general agent is Bayes rule joined to a Bellman recursion, and modern architectures such as attention, mixtures of experts, Kolmogorov GAM networks and prior fitted networks are read as statistical estimators at scale."
+description: |
+  What would it take for a machine to be good at many things and not at one? This book gives a precise answer: the ideal general agent is Bayes rule joined to a Bellman recursion. It keeps a posterior over models of its world and plans against that posterior, and every practical system is an approximation to it. The approximations are the subject of the book, which also summarizes three decades of research by its authors on algorithms, Bayesian computation and optimization.
+
+  Many of today's architectures turn out to be classical statistical estimators at a new scale: attention is a kernel smoother with a learned kernel, a mixture of experts is a gated mixture of regressions, a Kolmogorov GAM network is an additive model on a universal embedding, and a prior fitted network is an amortized posterior. The algorithmic chapters cover shrinkage priors and the horseshoe, proximal algorithms, Pólya Gamma data augmentation, scale mixture EM, optimization by simulation, stochastic gradient Langevin dynamics, variational inference, particle learning and Bayesian optimization. Generative Bayesian computation, which trains a quantile network to map noise and data to posterior draws, is compared with adversarial networks and diffusion models.
+
+  Reinforcement learning is developed from the Bellman equation through Q learning and policy gradients to AlphaZero for chess and Go, with complete worked examples of search and self play. Later chapters treat learning from human preferences, verifiable rewards and human verification, recursive self improvement, the artificial general engineer that designs physical products, causal inference, inference with predictions and e values. More than two hundred figures, computed from the Python code printed in the book, illustrate the ideas, and every chapter but the last ends with exercises.
+source:
+  format: latex
+  dir: .
+  main: main.tex
+  aux: main.aux        # written by the build
+  toc: main.toc
+  pdf: main.pdf        # the built PDF; bookrepo.py pdf copies it to pdf above
+  meta: bookmeta.tex   # generated: \BookDOI, \BookVersion ... for the copyright page (\BookISBN only in the print build); \input it in the preamble
+macros: main.tex                 # the file that defines the book's macros
+code_dir: scripts             # empty if the book has no code
+environments: {algorithm: Algorithm}   # printed names that \newtheorem does not declare
+related_papers:                  # the authors' own papers that results come from; KEY is used in results.yaml origin
+  - key: carvalho2010
+    citation: "Carvalho, Polson and Scott (2010), The horseshoe estimator for sparse signals, Biometrika 97(2)"
+  - key: psw2013pg
+    citation: "Polson, Scott and Windle (2013), Bayesian inference for logistic models using Pólya Gamma latent variables, Journal of the American Statistical Association 108(504)"
+  - key: ps2026fast
+    citation: "Polson and Sokolov (2026), Fast compute for ML optimization, arXiv:2602.14280"
+    url: https://arxiv.org/abs/2602.14280
+  - key: carvalho2010pl
+    citation: "Carvalho, Johannes, Lopes and Polson (2010), Particle learning and smoothing, Statistical Science 25(1)"
+  - key: ps2025gbc
+    citation: "Polson and Sokolov (2025), Generative AI for Bayesian computation, Entropy 27"
+#  - key: smith2026x
+#    citation: "Smith and Jones (2026), Title of the paper, arXiv:2601.00001"
+#    url: https://arxiv.org/abs/2601.00001
+  - key: polsonscott2014vertical
+    citation: "Polson and Scott (2014), Vertical likelihood Monte Carlo, arXiv:1409.3601"
+    url: https://arxiv.org/abs/1409.3601
+chapters:
+  - key: "1"
+    title: "What Is Artificial Intelligence?"
+    stem: 01_what_is_artificial_intelligence
+  - key: "2"
+    title: "From AI to AGI"
+    stem: 02_from_ai_to_agi
+  - key: "3"
+    title: "Bayes: The Engine of Learning"
+    stem: 03_bayes_the_engine_of_learning
+  - key: "4"
+    title: "Representing Functions: Kolmogorov and Arnold"
+    stem: 04_representing_functions_kolmogorov_and_arnold
+  - key: "5"
+    title: "Deep Learning: A Bayesian Perspective"
+    stem: 05_deep_learning_a_bayesian_perspective
+  - key: "6"
+    title: "Regularization: From Tikhonov to the Horseshoe"
+    stem: 06_regularization_from_tikhonov_to_the_horseshoe
+  - key: "7"
+    title: "Gaussian Processes and Kernel Methods"
+    stem: 07_gaussian_processes_and_kernel_methods
+  - key: "8"
+    title: "Proximal Algorithms"
+    stem: 08_proximal_algorithms
+  - key: "9"
+    title: "Data Augmentation and Pólya Gamma Variables"
+    stem: 09_data_augmentation_and_polya_gamma_variables
+  - key: "10"
+    title: "Fast Compute: Scale Mixture EM"
+    stem: 10_fast_compute_scale_mixture_em
+  - key: "11"
+    title: "Optimization by Simulation"
+    stem: 11_optimization_by_simulation
+  - key: "12"
+    title: "Stochastic Gradients and Langevin Dynamics"
+    stem: 12_stochastic_gradients_and_langevin_dynamics
+  - key: "13"
+    title: "Variational Inference"
+    stem: 13_variational_inference
+  - key: "14"
+    title: "Vertical Likelihood, Counting and Random Polynomial Time"
+    stem: 14_vertical_likelihood_counting_and_random_polynomial_time
+  - key: "15"
+    title: "Particle Learning and Sequential Inference"
+    stem: 15_particle_learning_and_sequential_inference
+  - key: "16"
+    title: "Bayesian Optimization"
+    stem: 16_bayesian_optimization
+  - key: "17"
+    title: "Generative Bayesian Computation"
+    stem: 17_generative_bayesian_computation
+  - key: "18"
+    title: "Adversarial Networks and Their GBC Equivalents"
+    stem: 18_adversarial_networks_and_their_gbc_equivalents
+  - key: "19"
+    title: "Diffusion Models and Score Matching"
+    stem: 19_diffusion_models_and_score_matching
+  - key: "20"
+    title: "Independent Components and Latent Sources"
+    stem: 20_independent_components_and_latent_sources
+  - key: "21"
+    title: "Generative Bayes for Maximum Expected Utility"
+    stem: 21_generative_bayes_for_maximum_expected_utility
+  - key: "22"
+    title: "The Weighted Bayesian Bootstrap"
+    stem: 22_the_weighted_bayesian_bootstrap
+  - key: "23"
+    title: "Double Descent from a Bayesian Viewpoint"
+    stem: 23_double_descent_from_a_bayesian_viewpoint
+  - key: "24"
+    title: "Kolmogorov GAM Networks Are All You Need"
+    stem: 24_kolmogorov_gam_networks_are_all_you_need
+  - key: "25"
+    title: "Transformers as Kernel Smoothers"
+    stem: 25_transformers_as_kernel_smoothers
+  - key: "26"
+    title: "Associative Memory and Hopfield Networks"
+    stem: 26_associative_memory_and_hopfield_networks
+  - key: "27"
+    title: "Recurrent Networks and State Space Models"
+    stem: 27_recurrent_networks_and_state_space_models
+  - key: "28"
+    title: "Language Models"
+    stem: 28_language_models
+  - key: "29"
+    title: "Prior Fitted Networks and Amortized Bayes"
+    stem: 29_prior_fitted_networks_and_amortized_bayes
+  - key: "30"
+    title: "Mixture of Experts Architectures"
+    stem: 30_mixture_of_experts_architectures
+  - key: "31"
+    title: "Graph Neural Networks and Graph Transformers"
+    stem: 31_graph_neural_networks_and_graph_transformers
+  - key: "32"
+    title: "Deep Partial Least Squares and Factor Models"
+    stem: 32_deep_partial_least_squares_and_factor_models
+  - key: "33"
+    title: "Spatiotemporal Deep Learning"
+    stem: 33_spatiotemporal_deep_learning
+  - key: "34"
+    title: "Interpretability: ICE Curves and Shapley Values"
+    stem: 34_interpretability_ice_curves_and_shapley_values
+  - key: "35"
+    title: "Dynamic Programming and Q Learning"
+    stem: 35_dynamic_programming_and_q_learning
+  - key: "36"
+    title: "Reinforcement Learning and the Bellman Equation"
+    stem: 36_reinforcement_learning_and_the_bellman_equation
+  - key: "37"
+    title: "AlphaZero and the Game of Chess"
+    stem: 37_alphazero_and_the_game_of_chess
+  - key: "38"
+    title: "AlphaGo and the Game of Go"
+    stem: 38_alphago_and_the_game_of_go
+  - key: "39"
+    title: "Self Play: A Worked Example"
+    stem: 39_self_play_a_worked_example
+  - key: "40"
+    title: "Perfect Play: Endgame Tablebases"
+    stem: 40_perfect_play_endgame_tablebases
+  - key: "41"
+    title: "Learning from Human Preferences"
+    stem: 41_learning_from_human_preferences
+  - key: "42"
+    title: "Human Feedback, Verifiable Rewards and Verification"
+    stem: 42_human_feedback_verifiable_rewards_and_verification
+  - key: "43"
+    title: "Recursive Self Improvement"
+    stem: 43_recursive_self_improvement
+  - key: "44"
+    title: "AI in Finance"
+    stem: 44_ai_in_finance
+  - key: "45"
+    title: "Deep Learning for Options and Volatility"
+    stem: 45_deep_learning_for_options_and_volatility
+  - key: "46"
+    title: "AI for Science"
+    stem: 46_ai_for_science
+  - key: "47"
+    title: "The Artificial General Engineer"
+    stem: 47_the_artificial_general_engineer
+  - key: "48"
+    title: "Causal Inference and AI"
+    stem: 48_causal_inference_and_ai
+  - key: "49"
+    title: "Inference with Predictions: PPI and Conformal Methods"
+    stem: 49_inference_with_predictions_ppi_and_conformal_methods
+  - key: "50"
+    title: "Evidence, E Values and Sequential Testing"
+    stem: 50_evidence_e_values_and_sequential_testing
+  - key: "51"
+    title: "AI Assisted Research and Digital Twins"
+    stem: 51_ai_assisted_research_and_digital_twins
+  - key: "52"
+    title: "Open Problems"
+    stem: 52_open_problems
+  - key: "A"
+    title: "Mathematical Background"
+    stem: A_mathematical_background
+  - key: "B"
+    title: "Hints and Solutions to Selected Exercises"
+    stem: B_hints_and_solutions_to_selected_exercises
+  - key: "C"
+    title: "A Guide to the Research"
+    stem: C_a_guide_to_the_research
+  - key: "D"
+    title: "Glossary"
+    stem: D_glossary
+style:
+  forbid: ["—", "–"]             # characters that may not appear in published text
+  no_hyphenated_words: true
+  allow_hyphenated: []           # words that keep their hyphen, e.g. names

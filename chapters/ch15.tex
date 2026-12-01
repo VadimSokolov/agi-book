@@ -1,0 +1,65 @@
+\chapter{The Weighted Bayesian Bootstrap}\label{ch:wbb}
+
+\section{Posterior sampling by optimization}
+
+Optimization is cheap and parallel; bootstrap fits run independently, whereas the steps within a Markov chain are sequential, which makes MCMC hard to scale. The weighted Bayesian bootstrap\index{weighted Bayesian bootstrap} turns posterior sampling into a collection of independent optimization problems. Draw random weights $w=(w_0,w_1,\dots,w_n)$, for example independent Exponential$(1)$, and solve
+\begin{equation}\label{eq:wbb}
+\theta^\star(w) = \argmax_\theta\Big\{\sum_{i=1}^n w_i\log p(y_i\mid\theta) + w_0\log p(\theta)\Big\}.
+\end{equation}
+Each draw of the weights gives one solution, and the solutions are approximately distributed as the posterior. The idea goes back to \citet{rubin1981}, whose Bayesian bootstrap\index{Bayesian bootstrap} places a Dirichlet$(1,\dots,1)$ posterior on the probabilities attached to the observed data points, and to the weighted likelihood bootstrap of \citet{newton1994}. In \citet{npx2021} we added the prior term with its own random weight $w_0$, which regularizes each problem, makes the method work in high dimensions where the unpenalized problem has no unique solution, and gives the procedure a clear Bayesian interpretation.
+
+\section{Why it works}
+
+Under regularity conditions, for a correctly specified model and with exponential weights of mean one, the distribution of $\theta^\star(w)$ is asymptotically normal with mean the posterior mode and covariance the inverse observed information $I(\theta)^{-1}$, matching the Bernstein von Mises approximation to the posterior; under misspecification it has the sandwich covariance instead. Intuitively, the random weights perturb the log likelihood by a mean zero term whose covariance matches the sampling variability of the score. Since $\sum_i w_i\nabla\log p(y_i\mid\theta)$ has covariance $\sum_i\nabla\log p_i\nabla\log p_i^\top\approx I(\theta)$ when the $w_i$ have unit variance, the solution varies around the mode with covariance $I(\theta)^{-1}$. Figure~\ref{fig:dirichlet} shows Dirichlet weights at three concentrations; the Bayesian bootstrap\index{Bayesian bootstrap} corresponds to the middle case.
+
+\fig{ch15_dirichlet}{Random Dirichlet weights over 20 observations at three concentration parameters.}{fig:dirichlet}
+
+\section{Logistic regression}
+
+Figure~\ref{fig:wbb} compares the weighted bootstrap with a random walk Metropolis sampler for logistic regression\index{logistic regression} with 50 observations. Each of $3000$ weighted bootstrap draws solves a weighted logistic regression by $25$ Newton steps, with exponential weights on the observations and the prior weight fixed at $w_0=1$ for a $\N(0,100I)$ prior, the prior also used by the sampler. The marginal distributions agree closely. The weighted bootstrap draws are independent, so their effective sample size\index{effective sample size} equals their number, and they can be computed in parallel on as many processors as are available.
+
+\fig{ch15_wbb}{Weighted Bayesian bootstrap and MCMC posteriors for a logistic regression with 50 observations.}{fig:wbb}
+
+\input{chapters/x/wbb}
+
+\section{Sparse regression and uncertainty about selection}
+
+The weighted bootstrap is particularly useful for penalized estimators, where MCMC is awkward because the penalty corresponds to a prior with a point mass or a kink: continuous Laplace MCMC gives no exact zeros, whereas weighted optimization yields sparse draws directly. For the lasso\index{lasso}, solve
+\begin{equation}
+\hat\beta(w) = \argmin_\beta\Big\{\tfrac12\sum_i w_i(y_i-x_i^\top\beta)^2 + w_0\lambda\|\beta\|_1\Big\}
+\end{equation}
+for many weight draws. Each solution is sparse, and the frequency with which a coefficient is nonzero measures how stably it is selected, a bootstrap counterpart of a posterior inclusion probability (under the continuous Laplace prior itself every coefficient is nonzero with posterior probability one). Figure~\ref{fig:wblasso} overlays 25 weighted lasso\index{lasso} paths, with exponential weights on the observations and the penalty weight fixed at $w_0=1$. The paths of the three true signals are tightly bundled; the fourth coefficient, a null, enters the model for only some weight draws at moderate penalties and stays small across the path, which is exactly the uncertainty about selection that a single lasso fit hides.
+
+\fig{ch15_wb_lasso}{Weighted Bayesian bootstrap lasso paths for the first four coefficients (three signals and one null), 25 weight draws.}{fig:wblasso}
+
+\section{From bootstrap to generators}
+
+The weighted bootstrap defines a map from random weights to parameters, $w\mapsto\theta^\star(w)$. That is a generator in the sense of Chapter~\ref{ch:gbc}, with the weights playing the role of noise. Our review \citep{lps2026uq} develops this connection. A network can be trained to approximate the map from $(y,w)$ to $\theta^\star(w)$, after which new posterior draws cost a forward pass instead of an optimization. This is the bridge from classical resampling to modern generative AI: both learn distributions by pushing simple randomness through a deterministic transformation fitted to data.
+
+The connection also explains deep ensembles\index{deep ensemble}. Training the same network from different random initializations on the same data, with random minibatch orders, behaves like a weighted bootstrap in which the randomness enters through the optimizer rather than the objective. Adding explicit random weights on the data and on the prior, as in \eqref{eq:wbb}, makes the ensemble a principled posterior approximation, which can improve its calibration.
+
+\section{Scaling}
+
+The weighted bootstrap scales to large problems for three reasons. Each draw is an optimization that can use any fast solver, including the SM EM methods of Chapter~\ref{ch:fastcompute}. The draws are independent and embarrassingly parallel. And warm starts from a common solution make each draw cheap, since the weighted problem is a small perturbation of the unweighted one. For a data set too large for memory, one can combine the weighted bootstrap with subsampling, weighting a random subset of size $m$ by $n/m$ times exponential weights, which preserves the conditional mean of the full weighted score and inflates its conditional covariance when $m<n$, so the resulting intervals are wider unless rescaled.
+
+\subsection*{Toward AGI}
+
+An agent that reports conclusions must report how sure it is. The weighted bootstrap gives uncertainty for models fitted by optimization at a cost of refitting, and our simulations show where its intervals can be trusted. Knowing the limits of one's own error bars is part of verification.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Random weights on likelihood terms turn posterior sampling into independent optimizations.
+\item A random weight on the prior regularizes each draw and makes high dimensional problems tractable.
+\item Weighted bootstrap lasso paths quantify uncertainty about variable selection.
+\item The weight to solution map is a generator, linking resampling to generative AI.
+\end{itemize}
+
+\section*{Notes and further reading}
+The Bayesian bootstrap is due to \citet{rubin1981}, the weighted likelihood bootstrap to \citet{newton1994}, and the weighted Bayesian bootstrap with a prior term to \citet{npx2021}.
+
+\begin{exercises}
+\item Show that if $w_i$ are independent Exponential$(1)$, then $w/\sum w_i$ is Dirichlet$(1,\dots,1)$, and explain why the normalization does not affect the solution of \eqref{eq:wbb} when $w_0=0$.
+\item For the normal mean with known variance and $w_0=0$, find the mean and variance of the weighted bootstrap estimate given the data, and compare them with the posterior under a flat prior.
+\item Implement the weighted lasso with coordinate descent and estimate selection frequencies for a design with correlated predictors. How do they compare with the posterior inclusion probabilities from a spike and slab sampler?
+\item Train a network to approximate $w\mapsto\theta^\star(w)$ for logistic regression and compare the speed and accuracy of its draws with direct optimization.
+\end{exercises}

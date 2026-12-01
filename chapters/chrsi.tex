@@ -1,0 +1,155 @@
+\chapter{Recursive Self Improvement}\label{ch:rsi}
+
+\section{The loop}
+
+A system improves itself recursively\index{recursive self improvement} when part of what it produces is a better version of the system that produces it. The idea is as old as the field. \citet{good1965} argued that a machine able to surpass people at every intellectual task would in particular surpass them at designing machines, so that a first such machine would set off what he called an intelligence explosion. Whether that follows is the subject of this chapter. We treat the question as we have treated every other in this book, by asking what the mathematics says and where it stops.
+
+Three things are already known to us. First, recursive self improvement exists and works. Self play (Chapter~\ref{ch:selfplay}) is an instance: AlphaZero is trained on games played by its own latest network, and the result is superhuman. Second, by the policy improvement theorem (Theorem~\ref{thm:rlimprove}) such a loop can be made monotone. Third, by the results of Chapter~\ref{ch:verify}, a loop that optimizes against a fallible check learns to pass the check. Putting these together gives the thesis of the chapter. \emph{A self improving system is only as good as the verifier inside its loop.} With an exact verifier the loop is policy iteration and converges, quickly, to the best that its world allows. With a noisy verifier and naive acceptance it can run backwards. With no outside verifier at all it collapses.
+
+\section{Three regimes of growth}
+
+The simplest model of the loop lets capability $C$ feed its own rate of growth,
+\begin{equation}\label{eq:rsigrowth}
+\frac{dC}{dt}=a\,C^k,\qquad C(0)=C_0,\quad a>0.
+\end{equation}
+The exponent $k$ measures the returns to capability in the production of further capability.
+
+\begin{proposition}[Growth regimes]\label{prop:rsigrowth}
+Let $C_0>0$. The solution of (\ref{eq:rsigrowth}) grows as a power of $t$ if $k<1$, grows exponentially if $k=1$ and reaches infinity in finite time if $k>1$:
+\[
+C(t)=\big(C_0^{1-k}+(1-k)at\big)^{1/(1-k)}\quad\text{for }k\ne1,
+\]
+and $C(t)=C_0e^{at}$ for $k=1$. For $k>1$ the solution exists only for $t<t^\ast=C_0^{1-k}/\{a(k-1)\}$.
+\end{proposition}
+
+\begin{proof}
+Separate variables: $C^{-k}dC=a\,dt$. For $k\ne1$ integration gives $C^{1-k}-C_0^{1-k}=(1-k)at$. When $k>1$ the right side is negative and $C^{1-k}$ reaches zero, so $C$ reaches infinity, at $t^\ast$. For $k=1$ the integral is a logarithm.
+\end{proof}
+
+The left panel of Figure~\ref{fig:rsigrowth} shows the three cases with $a=0.5$ and $C_0=1$; with $k=1.5$ the solution diverges at $t^\ast=4$. The whole debate about an intelligence explosion is a debate about $k$, and the proposition shows how much rides on it. Nothing in the model says what $k$ is. Read through this model, Good's argument assumes $k>1$. An argument from diminishing returns, that each further improvement is harder to find than the last, gives $k<1$. The model also leaves out everything that the rest of this chapter is about: limits set by the environment, the cost of checking, and the supply of things other than intelligence.
+
+\fig{chrsi_growth}{Left: capability under $dC/dt=aC^k$ for three values of $k$, on a log scale. Right: speedup of a whole research loop when a share of it is automated and accelerated.}{fig:rsigrowth}
+
+\section{The slowest stage}
+
+A research loop has stages: propose an idea, implement it, run the experiment, check the result. Suppose a share $f$ of the time of the loop is spent on stages that a system can take over and accelerate by a factor $s$, and the remaining share $1-f$ is not accelerated.
+
+\begin{proposition}[Bottleneck]\label{prop:rsiamdahl}
+For $0<f<1$ the loop as a whole speeds up by the factor $\{(1-f)+f/s\}^{-1}$, which is less than $1/(1-f)$ however large $s$ is.
+\end{proposition}
+
+\begin{proof}
+The time for one pass through the loop changes from $1$ to $(1-f)+f/s$.
+\end{proof}
+
+This is the law of \citet{amdahl1967} for parallel computers. With nine tenths of the loop automated and made a hundred times faster the loop runs $9.2$ times faster, and it can never run more than ten times faster (right panel of Figure~\ref{fig:rsigrowth}). The stages that resist acceleration are those that touch the world: a training run that takes a month, a clinical trial, a wind tunnel, a human reviewer. In the language of Chapter~\ref{ch:verify} they are the verifiers. The proposition is a second route to the conclusion of that chapter. The rate of self improvement is set by the rate of verification, and where the verifier is a physical experiment or a person, the effective returns to capability, which the exponent $k$ of the last section summarizes, are held down by the clock of the laboratory and not by any shortage of ideas.
+
+\section{Self improvement in a fixed world is policy iteration}
+
+Now put the loop inside a Markov decision process. A generation of self improvement evaluates the current policy and adopts the policy that is greedy with respect to that evaluation. That is policy iteration (Chapter~\ref{ch:rl}).
+
+\begin{theorem}[Recursive improvement with an exact evaluator]\label{thm:rsipi}
+In the setting of Chapter~\ref{ch:rl}, let $\pi_0,\pi_1,\ldots$ be the policies of policy iteration. Then $V^{\pi_{j+1}}\ge V^{\pi_j}$ for every $j$, and
+\begin{equation}\label{eq:rsipi}
+\|V^\star-V^{\pi_{j+1}}\|_\infty\le\gamma\,\|V^\star-V^{\pi_j}\|_\infty.
+\end{equation}
+With finitely many states and actions, and ties in the greedy step broken in favor of the current action, the sequence reaches $V^\star$ in finitely many generations and then stops.
+\end{theorem}
+
+\begin{proof}
+Monotonicity is Theorem~\ref{thm:rlimprove}, and since $T^{\pi_{j+1}}$ is monotone, $V^{\pi_{j+1}}=T^{\pi_{j+1}}V^{\pi_{j+1}}\ge T^{\pi_{j+1}}V^{\pi_j}=TV^{\pi_j}$, the equality because $\pi_{j+1}$ is greedy. Hence
+\begin{align*}
+0\le V^\star-V^{\pi_{j+1}}&\le V^\star-TV^{\pi_j}=TV^\star-TV^{\pi_j}\\
+&\le\gamma\|V^\star-V^{\pi_j}\|_\infty
+\end{align*}
+by Theorem~\ref{thm:rlcontraction}. There are finitely many deterministic policies and none can recur while the value strictly increases, so the sequence terminates, and by Theorem~\ref{thm:rlimprove} it terminates at an optimal policy.
+\end{proof}
+
+Figure~\ref{fig:rsipi} runs the recursion on a random process of the kind used in Chapter~\ref{ch:rl}, with 30 states, 4 actions and $\gamma=0.95$. The error falls from $4.3$ to $0.44$ to $0.031$ and is zero after three improvements, at $j=3$. Value iteration, which follows the bound, needs 325 sweeps to reach an error of $10^{-6}$, each sweep far cheaper than a generation. So recursive self improvement with an exact evaluator is fast, much faster than its guarantee. It is also bounded. The loop does not explode. It converges to $V^\star$, which is a property of the environment and not of the agent, and then it has nothing left to do.
+
+\figw{chrsi_pi}{Policy iteration as recursive self improvement on a random Markov decision process. Each generation evaluates itself exactly and adopts the greedy improvement. The fourth policy evaluated, $\pi_3$, is optimal, after three improvements.}{fig:rsipi}{0.85}
+
+This is the right picture of AlphaZero (Chapter~\ref{ch:alphazero}). Its published training curves rise steeply over the first hours of self play and then flatten \citep{silver2018}, the pattern that policy iteration in a fixed world predicts. For the loop to go on improving, the world must go on offering more: a larger game, a harder class of problems, a new domain. Open ended self improvement needs an open ended environment, and it needs a verifier that keeps pace with it.
+
+\section{Self modification with a noisy evaluator}
+
+Outside a game the evaluator is not exact. Consider a system that proposes one modification to itself in each generation. The true effect of the modification on capability is $\delta\sim\N(\mu,\tau^2)$. Most changes to a working system make it worse, so $\mu<0$. The system cannot see $\delta$. It sees an evaluation $y=\delta+\varepsilon$ with $\varepsilon\sim\N(0,\sigma_e^2)$ independent of $\delta$, and it adopts the modification if $y>c$.
+
+\begin{proposition}[Gain from one generation]\label{prop:rsigain}
+Let $s^2=\tau^2+\sigma_e^2$ and $z=(c-\mu)/s$. The expected change in capability is
+\begin{equation}\label{eq:rsigain}
+\E\big[\delta\,\mathbb{1}\{y>c\}\big]=\mu\,\{1-\Phi(z)\}+\frac{\tau^2}{s}\,\phi(z).
+\end{equation}
+With the naive threshold $c=0$ it is negative whenever $\sigma_e$ is large enough, and it tends to $\mu/2$ as $\sigma_e\to\infty$. It is maximized over $c$ by the Bayes threshold
+\begin{equation}\label{eq:rsicstar}
+c^\star=-\mu\,\sigma_e^2/\tau^2,
+\end{equation}
+which accepts a modification exactly when its posterior mean effect is positive, and at $c^\star$ the expected gain is positive for every $\sigma_e$.
+\end{proposition}
+
+\begin{proof}
+The pair $(\delta,y)$ is bivariate normal with $\E[\delta\mid y]=\mu+(\tau^2/s^2)(y-\mu)$. So $\E[\delta\mathbb{1}\{y>c\}]=\mu\Prob(y>c)+(\tau^2/s^2)\E[(y-\mu)\mathbb{1}\{y>c\}]$, and for a normal variable with mean $\mu$ and standard deviation $s$ the last expectation is $s\,\phi(z)$. This gives (\ref{eq:rsigain}). At $c=0$ and large $s$, $z\to0$, the first term tends to $\mu/2<0$ and the second to zero. For the optimum, the gain is $\int_c^\infty\E[\delta\mid y]\,p(y)\,dy$, which is largest when the integral covers exactly the set where the integrand is positive, that is $y>c^\star$ with $\E[\delta\mid y=c^\star]=0$. Solving gives (\ref{eq:rsicstar}), and the integral of a positive function is positive.
+\end{proof}
+
+Take $\mu=-0.5$ and $\tau=1$. With exact evaluation the system accepts only true improvements and gains $0.198$ per generation. With evaluation noise $\sigma_e=2$ and the rule ``accept if it looks better'' it accepts 41 percent of proposals and its expected gain is $-0.032$: it gets worse on average with every generation, while every change it adopts has passed its own test. The naive rule turns negative once $\sigma_e$ exceeds $1.66$. With the Bayes threshold $c^\star=2$ the same system accepts 13 percent of proposals and gains $+0.030$. Figure~\ref{fig:rsinoisy} shows the three trajectories over 200 generations, ending near $+39$, $+6$ and $-6$.
+
+\fig{chrsi_noisy}{Self modification when most changes are harmful. Left: capability over 200 generations, averaged over 400 runs, with exact evaluation and with noisy evaluation under two acceptance rules. Right: expected gain per generation as a function of evaluation noise.}{fig:rsinoisy}
+
+The failure of the naive rule is a form of the maximization bias of Proposition~\ref{prop:rlmaxbias}, acting across generations. A modification that looks good is partly good and partly lucky, and when good modifications are rare, luck is the likelier explanation. The cure is shrinkage: discount the evidence by the prior, which is the oldest idea in this book (Chapters~\ref{ch:bayes} and~\ref{ch:regularization}). The proposition has a practical reading for any team that tunes a system against a benchmark, and a sharper one for a system that tunes itself. \emph{Recursive self improvement is safe to run only with a Bayesian acceptance rule or a verifier good enough that the difference does not matter.} The price of noise, even with the right rule, is speed: $0.030$ per generation against $0.198$. Better verification buys faster improvement, at any level of ability to generate ideas.
+
+\section{Training on one's own output}
+
+The extreme case is a loop with no outside evaluation at all, in which each generation simply learns from data produced by the last. Let generation $t$ be a normal distribution with mean $m_t$ and variance $v_t$, fitted by maximum likelihood to $n$ draws from generation $t-1$.
+
+\begin{proposition}[Collapse]\label{prop:rsicollapse}
+$\E[v_t]=(1-1/n)^t\,v_0$, so the fitted variance tends to zero almost surely, and $m_t$ is a martingale that converges almost surely to a random limit. The distribution collapses to a point that is not the truth.
+\end{proposition}
+
+\begin{proof}
+Given generation $t-1$ the maximum likelihood variance is $v_{t-1}\chi^2_{n-1}/n$, with conditional mean $v_{t-1}(n-1)/n$; iterate. Since $\sum_t\E[v_t]<\infty$, the sum $\sum_t v_t$ is finite almost surely, so $v_t\to0$ almost surely. The sample mean is conditionally normal with mean $m_{t-1}$ and variance $v_{t-1}/n$, so $m_t$ is a martingale whose increments have summable variances, and it converges.
+\end{proof}
+
+Figure~\ref{fig:rsicollapse} shows the average fitted variance over 20000 runs. With $n=20$ it is $0.005$ after 100 generations, against a theoretical mean of $0.006$; with $n=100$ it is $0.36$. Larger samples slow the collapse and do not prevent it. What prevents it is an anchor. If one sample in five in each generation is drawn from the true distribution, the variance settles near $0.87$ and stays there. This is the phenomenon that \citet{shumailov2024} call model collapse, observed in language and image models trained on their own generations: the tails go first, and then the body. Its relevance here is that it marks the limit of the argument for self play. Self play is not training on one's own output. Every game ends with a verdict from the rules, and that verdict is fresh information from outside the model. A loop that generates its own data \emph{and} its own verdicts has no such anchor.
+
+\figw{chrsi_collapse}{A normal model refitted in each generation to its own samples. The curves show the mean fitted variance over 20000 runs. It decays geometrically. With fresh real data mixed in, the mean flattens at a positive level.}{fig:rsicollapse}{0.85}
+
+\section{What the loop needs}
+
+The results of this chapter can be collected into a list of conditions under which recursive self improvement works, each of which self play satisfies and each of which is hard to satisfy elsewhere.
+
+\emph{An external verifier.} Something outside the model must say whether a change was an improvement (Proposition~\ref{prop:rsicollapse}).
+
+\emph{A verifier the loop cannot alter.} If the system being modified can also modify its test, reward hacking (Chapter~\ref{ch:verify}) is the cheapest improvement available. The proof searching self modifier of \citet{schmidhuber2007} meets this condition by fiat: it rewrites itself only when it has proved, under its current axioms, that the rewrite increases expected utility. That is recursive self improvement with a proof kernel as the verifier, and it shows that the idea is coherent and that the verifier is what makes it so.
+
+\emph{An acceptance rule that accounts for noise.} Changes should be adopted on their posterior expected effect and not on their measured one (Proposition~\ref{prop:rsigain}).
+
+\emph{Verification that is fast.} The loop runs at the speed of its slowest stage (Proposition~\ref{prop:rsiamdahl}).
+
+\emph{An environment with room.} In a fixed world the loop converges to that world's optimum and stops (Theorem~\ref{thm:rsipi}).
+
+Where no automatic verifier exists, the outside check must be a person. Reinforcement learning with human verification (Chapter~\ref{ch:verify}) is then not a stopgap on the way to autonomy. It is the component that keeps a self improving loop pointed at the truth, and the conditions above say how much of it is needed: enough that accepted changes have positive posterior expected effect, drawn independently of the system being judged, and placed beyond its power to revise.
+
+We make no prediction about whether an intelligence explosion will occur. The mathematics supports a narrower and more useful statement. The speed and the direction of recursive self improvement are both governed by verification. Its speed is bounded by how fast changes can be checked, and its direction by how well.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item A self improving loop grows as a power of time, exponentially or explosively according to the returns to capability, and nothing in the growth model fixes those returns.
+\item A loop speeds up no more than its slowest stage allows, and the slow stages are the verifiers.
+\item With an exact evaluator, recursive self improvement is policy iteration: monotone, fast, and convergent to the optimum of its environment.
+\item With a noisy evaluator and naive acceptance, self modification can make a system steadily worse; a Bayes threshold restores positive expected gain.
+\item A model trained only on its own output collapses; an external source of truth prevents it.
+\item Human verification is the anchor of the loop wherever no automatic verifier exists.
+\end{itemize}
+
+\section*{Notes and further reading}
+The intelligence explosion is from \citet{good1965}. The bottleneck law is from \citet{amdahl1967}. Model collapse is documented in \citet{shumailov2024}. The self referential, proof based self improver is from \citet{schmidhuber2007}. Policy iteration and its convergence are treated in \citet{sutton2018}. The figures are produced by \texttt{part14.py}.
+
+\begin{exercises}
+\item Solve $dC/dt=aC^k-bC$, with $C(0)>0$ and $a,b>0$, in which capability also depreciates, for $k<1$, and show that $C$ converges to $(a/b)^{1/(1-k)}$.
+\item In Proposition~\ref{prop:rsiamdahl} let each generation raise $s$ by a constant factor while $f$ stays fixed. Show that the limiting speedup of the loop relative to the original loop, with the same unaccelerated share $1-f$, is bounded, and say what would have to change for it to be unbounded.
+\item Give an example of a Markov decision process with two states in which policy iteration needs exactly two generations, and one in which the bound (\ref{eq:rsipi}) holds with equality at a step with nonzero error.
+\item Verify (\ref{eq:rsigain}) by simulation for $\mu=-0.5$, $\tau=1$ and $\sigma_e\in\{0,1,2,4\}$, and plot the expected gain against the threshold $c$.
+\item Suppose the system may spend $n$ evaluations on a proposal, with $n$ a nonnegative integer and $n=0$ meaning that it skips the proposal at zero cost, so that $\sigma_e^2=\sigma^2/n$ for $n\ge1$, and each evaluation costs $c_e$. Find the $n$ that maximizes expected gain net of cost under the Bayes threshold.
+\item In Proposition~\ref{prop:rsicollapse} replace the maximum likelihood variance by the unbiased estimate. Show that $\E[v_t]$ is then constant and that $v_t$ still converges to zero with probability one.
+\item Extend the collapse experiment to a mixture of two normal distributions with weights $0.9$ and $0.1$, keeping the components fixed and refitting only the weights to the component labels of $n=20$ draws in each generation. Which component usually disappears first, with what probability, and after how many generations on average?
+\end{exercises}

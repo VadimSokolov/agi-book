@@ -1,0 +1,72 @@
+\chapter{Dynamic Programming and Q Learning}\label{ch:dp}
+
+\section{Sequential decisions}
+
+A Markov decision process\index{Markov decision process} has finitely many states $s$ and actions $a$, transition probabilities $p(s'\mid s,a)$, bounded rewards $r(s,a)$ and a discount factor $\gamma\in(0,1)$. A policy $\pi$ maps states to actions, or to distributions over actions, and its value is the expected discounted reward $V^\pi(s)=\E_\pi[\sum_{t=0}^\infty\gamma^tr(s_t,a_t)\mid s_0=s]$. The optimal value is $V^\star(s)=\max_\pi V^\pi(s)$. Bellman's principle of optimality says that an optimal policy has optimal continuations from every state, which gives the Bellman equation\index{Bellman equation}
+\begin{equation}\label{eq:bellman}
+V^\star(s) = \max_a\Big\{r(s,a) + \gamma\sum_{s'}p(s'\mid s,a)\,V^\star(s')\Big\}.
+\end{equation}
+The right side defines an operator $T$ on value functions, and \eqref{eq:bellman} says $V^\star$ is its fixed point. Because $T$ is a contraction in the supremum norm with modulus $\gamma$, iterating it from any starting point converges geometrically: $\|T^kV-V^\star\|_\infty\le\gamma^k\|V-V^\star\|_\infty$.
+
+\section{Value iteration on a grid world}
+
+Figure~\ref{fig:gridworld} shows a grid world with walls (gray), a goal worth $+1$ (G), a pit worth $-1$ (X) and a small cost for each step. Value iteration\index{value iteration} converges to the optimal values, and the greedy policy (arrows) routes around the walls and away from the pit along the shortest safe path. Figure~\ref{fig:viconv} shows the change in values per sweep falling at the rate predicted by the contraction argument, until it reaches zero once the values have propagated across the grid. The residual first reaches zero on sweep 17 and is drawn at $10^{-16}$ thereafter, since the plot is logarithmic. The grid is $8\times10$, the step cost is $-0.02$, the discount factor is $\gamma=0.95$, and episodes start in square $(0,0)$.
+
+\figw{ch23_gridworld}{Optimal values and the greedy policy for a grid world with walls, a goal and a pit.}{fig:gridworld}{0.85}
+
+\figw{ch23_vi_conv}{Maximum change in the value function per sweep of value iteration.}{fig:viconv}{0.9}
+
+\section{Q functions}
+
+The optimal action value function $Q^\star(s,a) = r(s,a)+\gamma\sum_{s'}p(s'\mid s,a)V^\star(s')$ satisfies its own Bellman equation\index{Bellman equation},
+\begin{equation}
+Q^\star(s,a) = r(s,a) + \gamma\,\E\Big[\max_{a'}Q^\star(s',a')\mid s,a\Big],
+\end{equation}
+and an optimal policy is greedy with respect to it. The advantage of $Q$ is that acting on it does not require the transition model.
+
+\section{Q learning}
+
+\citet{watkins1992} showed how to learn $Q^\star$ from experience without knowing the transitions. After taking action $a$ in state $s$ and observing reward $r$ and next state $s'$, update, with step size $\alpha\in(0,1]$ and with the maximum set to zero when $s'$ is terminal,
+\begin{equation}
+Q(s,a) \leftarrow Q(s,a) + \alpha\Big(r + \gamma\max_{a'}Q(s',a') - Q(s,a)\Big).
+\end{equation}
+The bracket is the temporal difference\index{temporal difference} error. Q learning\index{Q learning} is stochastic approximation (Chapter~\ref{ch:sgd}) applied to the Bellman equation\index{Bellman equation}, and it converges to $Q^\star$ with probability one when rewards are bounded, every state action pair is visited infinitely often and the step sizes used at each pair satisfy the Robbins Monro conditions (Theorem~\ref{thm:rlq}). Exploration is typically $\epsilon$ greedy: act greedily with probability $1-\epsilon$ and randomly otherwise.
+
+Figure~\ref{fig:qlearn} shows Q learning\index{Q learning} on the grid world for four settings. The smallest exploration rate ($\epsilon=0.05$) still finds the goal and performs best in this small grid; too much exploration ($\epsilon=0.3$) keeps the agent wandering, so its average return stays lower; a small step size learns more slowly but smoothly. These are the same tradeoffs that appear, at vastly larger scale, in deep reinforcement learning.
+
+\fig{ch23_qlearn}{Q learning on the grid world: average undiscounted return per episode, with at most 200 steps per episode (moving average over 20 episodes, each window plotted at its first episode, averaged over eight runs) for four exploration and step size settings.}{fig:qlearn}
+
+\section{Function approximation and deep Q networks}
+
+In large problems $Q$ cannot be stored in a table. Deep Q networks represent $Q(s,a;\theta)$ by a neural network and minimize the squared temporal difference\index{temporal difference} error with a target network and experience replay to stabilize training. Our work on the value of chess squares \citep{gupta2023squares} used deep Q learning\index{Q learning} to estimate the value of a (color, piece, square) triple, giving a data driven version of the classical piece values that depends on where pieces stand. The approach turns old maxims, such as ``a knight on the rim is dim,'' into quantitative statements about how much a square is worth to a given piece. Chapter~\ref{ch:alphazero} shows the mobility counts behind this effect.
+
+\section{Bayesian reinforcement learning}
+
+A Bayesian agent maintains a posterior over the unknown transition and reward model\index{reward model} and acts to maximize expected discounted reward under that posterior. The optimal policy solves a dynamic program over belief states, which is usually intractable but has elegant special cases. In the multi armed bandit\index{multi armed bandit} with independent arms and geometric discounting, the optimal policy plays the arm with the largest Gittins index, an index computed for each arm separately. Thompson sampling\index{Thompson sampling}, which draws a model from the posterior and acts optimally for it, is a simple and remarkably effective approximation, as Chapter~\ref{ch:go} shows. Distributional reinforcement learning, which learns the full distribution of returns rather than its mean, has a quantile form that GBC (Chapter~\ref{ch:gbc}) borrows for Bayesian inference: quantile networks\index{quantile network} learn the quantiles of the return distribution by minimizing check losses\index{check loss}, smoothed near zero by a Huber loss, against bootstrapped targets from the Bellman equation\index{Bellman equation} \citep{dabney2018}.
+
+\section{Optimal stopping and the probability of winning}
+
+Many problems are about stopping or about maximizing a probability rather than an expectation. In an optimal stopping problem the agent in state $s$ either stops and collects a payoff $g(s)$ or continues to a random next state $s'$, and the Bellman equation\index{Bellman equation} becomes $V(s)=\max\{g(s),\,\gamma\E[V(s')\mid s]\}$: stop where the payoff is at least the discounted value of continuing. In chess, maximizing the probability of winning leads to a Bellman equation\index{Bellman equation} with terminal reward one for a win and zero otherwise (an undiscounted problem, and one in which the opponent plays against the agent, so the maximum is taken over our moves and a minimum over theirs); terminal rewards of one for a win, one half for a draw and zero for a loss instead maximize the expected score, the probability of winning plus half the probability of a draw. In \citet{maharaj2022chess} we described how Bellman's equation applies to optimizing the probability of winning in endgame studies, and how engines that estimate win probabilities (like Leela Chess Zero\index{Leela Chess Zero}) and engines that estimate scores in pawn units (like Stockfish\index{Stockfish} 14) can disagree on hard positions.
+
+\subsection*{Toward AGI}
+
+The Bellman equation is the planning half of (\ref{eq:agiline}). This chapter introduces it by example. Chapter~\ref{ch:rl} gives the theory: contraction, policy improvement, the convergence of Q learning and policy gradients.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item The Bellman operator is a contraction, so value iteration converges geometrically.
+\item Q learning is stochastic approximation applied to the Bellman equation.
+\item Exploration versus exploitation is the central tradeoff of reinforcement learning.
+\item Quantile distributional RL is quantile regression on the Bellman equation.
+\end{itemize}
+
+\section*{Notes and further reading}
+Q learning was introduced in Watkins's 1989 thesis, and \citet{watkins1992} gave the convergence proof; temporal differences are \citet{sutton1988}; quantile distributional RL is \citet{dabney2018}. Our chess applications are \citet{gupta2023squares} and \citet{maharaj2022chess}.
+
+\begin{exercises}
+\item Prove that the Bellman operator is a contraction in the supremum norm with modulus $\gamma$ (compare Theorem~\ref{thm:rlcontraction}).
+\item Implement policy iteration (Chapter~\ref{ch:rl}), which alternates exact policy evaluation with greedy improvement, for the grid world of Figure~\ref{fig:gridworld} and compare the number of iterations with value iteration.
+\item Show that, when rewards are random, Q learning with a constant step size does not converge almost surely but fluctuates around $Q^\star$, and compute the variance of the fluctuations for a problem with one state, one action and independent rewards of variance $\sigma^2$.
+\item Implement Thompson sampling for a small Markov decision process with Dirichlet priors on transitions, drawing one posterior model per episode, and compare it with $\epsilon$ greedy Q learning.
+\item A team wins its next game with probability $p_A$ if it starts pitcher A and $p_B$ if it starts pitcher B, regardless of the previous results. Formulate a dynamic program that maximizes the probability of winning a best of seven series when pitcher A can start at most two of the games.
+\end{exercises}

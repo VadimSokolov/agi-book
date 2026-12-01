@@ -1,0 +1,66 @@
+\chapter{Self Play: A Worked Example}\label{ch:selfplay}
+
+\section{Learning without a teacher}
+
+The deepest idea in AlphaZero\index{AlphaZero} is that an agent can become expert with no teacher other than itself. This chapter builds a complete self play\index{self play} learner for tic tac toe, small enough to run in seconds, so that each component of the AlphaZero recipe can be examined. The same components, scaled up, play chess and Go.
+
+\section{The temporal difference learner}
+
+Our agent stores a value $V(s)$ for every position $s$, the estimated expected score of the first player from $s$ (one for a win, one half for a draw), initialized to one half. Terminal positions have fixed values: one for a first player win, zero for a loss, one half for a draw. During self play\index{self play}, at each turn the agent considers the positions reachable by its legal moves, and with probability $1-\epsilon$ moves to the one with the best value for the side to move, otherwise to a random one. After each move it updates the value of the previous position toward the value of the new one,
+\begin{equation}\label{eq:td0}
+V(s_t) \leftarrow V(s_t) + \alpha\big(V(s_{t+1}) - V(s_t)\big).
+\end{equation}
+Here $\alpha$ is a step size; our run uses $\alpha=0.2$ and $\epsilon=0.1$. This is the TD(0) rule of \citet{sutton1988}, the same principle Samuel used for checkers in 1959 \citep{samuel1959} and Tesauro used in TD Gammon \citep{tesauro1995}, which reached world class backgammon by self play\index{self play} with a neural network value function.
+
+Figure~\ref{fig:tdcurve} plots, every 250 games of self play\index{self play}, the results of the greedy learner playing first against a random opponent over 100 games. At the start the learner wins most games largely by moving first. After about 1250 self play games its loss rate falls to zero, and its win rate climbs toward one. The learner never saw an expert game; everything it knows came from playing itself.
+
+\fig{ch26_td_curve}{Temporal difference self play for tic tac toe: win and loss rates against a random player, measured every 250 self play games.}{fig:tdcurve}
+
+\section{Why self play works}
+
+Self play\index{self play} is a relative of fictitious play, in which each player best responds to a mixture of its past selves. In two player zero sum games with perfect information, the minimax value is unique, and an agent that learns accurate values for the positions it reaches, while exploring enough to reach the positions that matter, converges toward minimax play, provided that exploration and step sizes decay at suitable rates (the run here keeps $\epsilon$ and $\alpha$ fixed, so it does not converge and keeps fluctuating). The temporal difference\index{temporal difference} update propagates information backward from terminal positions, much as value iteration\index{value iteration} (Chapter~\ref{ch:dp}) does, with a sampled successor in place of the extremum, but only along visited paths. Exploration ensures that every relevant path is eventually visited.
+
+The same reasoning explains the failure modes. If exploration stops too early, the agent may never discover a refutation of its favorite line. If the opponent pool is too narrow, the agent can learn to exploit its own weaknesses rather than play soundly, and it then collapses against a different style. AlphaZero\index{AlphaZero}'s Dirichlet root noise and visit count sampling, and the large populations of opponents used in multiagent systems such as AlphaStar \citep{vinyals2019}, are defenses against these failure modes.
+
+\section{Adding search}
+
+The tabular learner chooses moves by a one ply lookahead. Search adds depth. The MCTS player of Chapter~\ref{ch:alphazero} uses random rollouts instead of a learned value; Figure~\ref{fig:csens} shows its sensitivity to the exploration constant $c$ in the UCT\index{UCT} rule, with 300 simulations per move against a random opponent. Very small $c$ makes the search too greedy, so early random results mislead it; larger values work well, and over a wide range the result is insensitive to the constant. The exact optimum depends on the reward scale and the number of simulations, which is one reason AlphaZero\index{AlphaZero}'s PUCT\index{PUCT} constant was tuned empirically.
+
+\fig{ch26_c_sens}{Score of UCT against a random player as a function of the exploration constant, 300 simulations per move.}{fig:csens}
+
+Combining the two pieces gives the AlphaZero\index{AlphaZero} loop in miniature:
+\begin{algo}{Self play with search, in miniature}{alg:selfplay}
+\item Initialize a value table (or network) $V$ and a policy prior $P$, with $V$ constant at one half and $P$ uniform.
+\item Play a game against yourself, choosing each move by MCTS with prior $P$ and leaf values $V$.
+\item Record the root visit distributions $\pi_t$ and the final outcome $z\in\{0,\tfrac12,1\}$ for the first player.
+\item At each visited position, move $P$ a small step toward $\pi_t$ and $V$ a small step toward $z$.
+\item Repeat from step 2 until a budget of games is spent, then return $P$ and $V$.
+\end{algo}
+For tic tac toe the table has only 5478 legal positions so the table can be stored exactly. For chess the table is replaced by a network that generalizes across positions, which is why the method scales.
+
+\section{What the toy example teaches}
+
+Three lessons transfer from tic tac toe to chess and Go. The value function is learned from the end of the game backward, so the endgame is learned first and the opening last. As Chapter~\ref{ch:alphazero} explains, a policy prior speeds up search enormously but introduces blind spots, so exploration noise is essential. And the quality of the learner is limited by the coverage of the positions it plays, so the diversity of self play\index{self play} matters as much as its quantity. These are statistical lessons about sampling and coverage, and they are the reason a Bayesian view of exploration, as in Thompson sampling\index{Thompson sampling}, is natural for self play.
+
+\subsection*{Toward AGI}
+
+Self play is the simplest instance of recursive improvement. An agent generates its own curriculum, and each generation is an approximate policy improvement step, in the spirit of Theorem~\ref{thm:rlimprove}. It works because the game supplies a verified outcome for every episode. Chapter~\ref{ch:rsi} asks what becomes of the loop when that outcome is noisy, or missing.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Self play needs no teacher; the agent learns from games against itself.
+\item Temporal difference learning propagates outcomes backward along visited paths.
+\item Exploration and opponent diversity protect against self deception.
+\item Search plus learning in a loop is the AlphaZero recipe in miniature.
+\end{itemize}
+
+\section*{Notes and further reading}
+Temporal difference learning is \citet{sutton1988}; TD Gammon is \citet{tesauro1995}; Samuel's checkers program is \citet{samuel1959}.
+
+\begin{exercises}
+\item Implement the TD learner of equation \eqref{eq:td0} and verify that with $\epsilon=0$ from the start, and ties broken at random, it can get stuck in a fixed line of play. Find a seed for which it does.
+\item Count the legal positions of tic tac toe, and verify the number 5478.
+\item Replace the value table with a small neural network on a nine square input encoding and compare learning curves.
+\item Implement Algorithm~\ref{alg:selfplay} for connect four on a $5\times4$ board. How many self play games are needed before the agent beats a random player in at least 90 percent of 100 independent test games?
+\item Show that if both players play optimally tic tac toe is a draw by exhaustive minimax search.
+\end{exercises}

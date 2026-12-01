@@ -1,0 +1,92 @@
+\chapter{Regularization: From Tikhonov to the Horseshoe}\label{ch:regularization}
+
+\section{Ill posed problems}
+
+Tikhonov introduced regularization in 1963 to solve ill posed inverse problems: find $\beta$ with $X\beta\approx y$ when $X$ is badly conditioned or has more columns than rows. His solution minimizes $\|y-X\beta\|^2 + \lambda\|\beta\|^2$, which statisticians know as ridge regression\index{ridge regression} \citep{hoerl1970}. The Bayesian reading is immediate. With $y\mid\beta\sim\N(X\beta,\sigma^2I)$ and $\beta\sim\N(0,(\sigma^2/\lambda)I)$, the posterior mode and mean are both
+\begin{equation}
+\hat\beta_{\text{ridge}} = (X^\top X+\lambda I)^{-1}X^\top y.
+\end{equation}
+In our review \citet{ps2019reg} we traced the path from this starting point to the modern global local shrinkage\index{global local shrinkage} priors. The central message is that a penalty $\phi(\beta)$ in the objective $\frac12\|y-X\beta\|^2+\lambda\phi(\beta)$ corresponds to a prior $p(\beta)\propto\exp(-\lambda\phi(\beta)/\sigma^2)$, and that the shape of the prior determines how the estimator treats small and large signals.
+
+\section{A gallery of penalties}
+
+Figure~\ref{fig:penalties} shows four penalties. The ridge penalty $\beta^2/2$ grows quadratically and therefore shrinks large coefficients heavily. The lasso\index{lasso} penalty $|\beta|$ of \citet{tibshirani1996} is the tightest convex lower bound to the nonzero indicator on $[-1,1]$; its kink at zero sets small coefficients exactly to zero. The $\ell_0$ penalty counts nonzeros and is the natural measure of sparsity, but it is nonconvex and combinatorial. The horseshoe\index{horseshoe} prior has an infinite spike at zero, where its penalty tends to $-\infty$, and its penalty grows only logarithmically in the tails, so it kills noise but leaves large signals almost untouched.
+
+\fig{ch05_penalties}{Penalty functions, or negative log priors up to constants. The horseshoe has a pole at zero and logarithmic tails.}{fig:penalties}
+
+The behavior of each penalty is clearest in the normal means problem $y_i = \theta_i+\epsilon_i$, $\epsilon_i\sim\N(0,1)$, where the estimator acts coordinate by coordinate. Figure~\ref{fig:profiles} plots the estimate as a function of the observation. Ridge shrinks every observation by the same factor. Lasso\index{lasso} subtracts a constant from large observations, so its bias never vanishes. Hard thresholding\index{hard thresholding} (the $\ell_0$ estimator) keeps large observations exactly but is discontinuous. The horseshoe\index{horseshoe} posterior mean is continuous, shrinks small observations strongly, and approaches the identity for large ones: it has the advantages of both lasso and hard thresholding.
+
+\fig{ch05_profiles}{Shrinkage profiles in the normal means problem. The horseshoe is continuous like the lasso and asymptotically unbiased like hard thresholding.}{fig:profiles}
+
+\section{Normal scale mixtures}
+
+Almost every prior used for shrinkage is a scale mixture\index{scale mixture} of normals:
+\begin{equation}\label{eq:scalemix}
+\beta_j\mid\lambda_j,\tau \sim \N(0,\lambda_j^2\tau^2), \qquad \lambda_j\sim p(\lambda_j), \qquad \tau\sim p(\tau).
+\end{equation}
+The \emph{local} scales $\lambda_j$ let individual coefficients escape shrinkage; the \emph{global} scale $\tau$ controls overall sparsity. For a fixed $\tau$, the Laplace prior arises when $\lambda_j^2$ is exponential \citep{andrews1974}; the Student $t$ prior when $\lambda_j^2$ is inverse gamma; the horseshoe\index{horseshoe} when $\lambda_j$ is half Cauchy\index{half Cauchy} \citep{carvalho2010}. Representation \eqref{eq:scalemix} has an algorithmic payoff. Conditional on the scales the model is Gaussian, so Gibbs samplers\index{Gibbs sampler} and EM algorithms\index{EM algorithm} alternate between a weighted ridge regression\index{ridge regression} for $\beta$ and simple updates for the scales. The scale mixture EM\index{scale mixture EM} methods of Chapter~\ref{ch:fastcompute} exploit exactly this structure.
+
+\section{The horseshoe}
+
+The horseshoe\index{horseshoe} prior of \citet{carvalho2010} takes $\lambda_j\sim C^+(0,1)$, a standard half Cauchy\index{half Cauchy}, and in its fully Bayesian form also $\tau\sim C^+(0,1)$, a choice justified in \citet{polsonscott2012halfcauchy}. In the normal means problem with $\tau=1$, the posterior mean is
+\begin{equation}
+\E[\theta_i\mid y_i] = (1-\E[\kappa_i\mid y_i])\,y_i, \qquad \kappa_i = \frac{1}{1+\lambda_i^2}.
+\end{equation}
+The shrinkage weight $\kappa_i$ lies in $(0,1)$; $\kappa_i$ near one means full shrinkage to zero and near zero means no shrinkage. A half Cauchy\index{half Cauchy} prior on $\lambda_i$ induces a Beta$(\tfrac12,\tfrac12)$ prior on $\kappa_i$, whose density is unbounded at both ends and shaped like a horseshoe\index{horseshoe} (Figure~\ref{fig:kappa}). The prior therefore expects each coefficient to be either noise, to be shrunk completely, or signal, to be left alone. The data decide which.
+
+\fig{ch05_kappa}{Priors on the shrinkage weight $\kappa$ induced by different local scale priors. The horseshoe puts mass near both zero and one.}{fig:kappa}
+
+Two properties make the horseshoe\index{horseshoe} attractive in high dimensions. First, the marginal prior density of $\theta_i$ has a logarithmic pole at zero, so the posterior can concentrate near zero for noise coordinates. Second, the tails decay like $\theta^{-2}$, so large signals are not shrunk: $\E[\theta\mid y]-y\to0$ as $|y|\to\infty$. Tweedie's formula\index{Tweedie's formula} \eqref{eq:tweedie} explains the second property, since the score of a heavy tailed marginal vanishes in the tails. Figure~\ref{fig:sparsemeans} applies the horseshoe and the lasso\index{lasso} at the universal threshold $\sqrt{2\log n}$ to a vector of length 200 with ten large signals: the horseshoe leaves the large signals nearly unbiased, while the lasso shrinks every retained value toward zero by the threshold.
+
+\fig{ch05_sparse_means}{Sparse normal means. Ten signals among 200 coordinates, of which the first 61 indices are plotted; the horseshoe, with $\tau=1$, keeps large signals nearly unbiased while the lasso subtracts the threshold.}{fig:sparsemeans}
+
+\input{chapters/x/hs}
+
+\section{The lasso and its path}
+
+The lasso\index{lasso} estimate solves $\min_\beta\frac12\|y-X\beta\|^2+\lambda\|\beta\|_1$. Coordinate descent\index{coordinate descent} updates one coefficient at a time by soft thresholding\index{soft thresholding},
+\begin{equation}
+\beta_j \leftarrow \frac{S_\lambda\big(x_j^\top r_{(j)}\big)}{\|x_j\|^2}, \qquad S_\lambda(u) = \operatorname{sign}(u)\,(|u|-\lambda)_+,
+\end{equation}
+where $r_{(j)}$ is the partial residual excluding coordinate $j$. Computing the solution on a decreasing grid of $\lambda$ values with warm starts gives the regularization path\index{regularization path} (Figure~\ref{fig:lassopath}). On simulated data with five true signals among 30 predictors, the five signals enter early and the noise coefficients (gray) enter only at small $\lambda$. Choosing $\lambda$ by cross validation is standard; the Bayesian alternative is to put a prior on $\lambda$ and average, which yields a smoother path and propagates uncertainty about the amount of regularization.
+
+\fig{ch05_lasso_path}{Lasso path computed by coordinate descent with warm starts. Colored curves are the five true signals; gray curves are noise predictors.}{fig:lassopath}
+
+\section{The \texorpdfstring{$\ell_0$}{L0} problem}
+
+Best subset\index{best subset} selection, $\min_\beta\|y-X\beta\|^2+\lambda\|\beta\|_0$, is NP hard in general, yet it is the problem we usually want to solve. Bayesian variable selection with spike and slab\index{spike and slab} priors attacks it by averaging rather than optimizing: the posterior probability that $\beta_j\neq0$ is the model averaged inclusion probability. In \citet{polsonsun2019} the $\ell_0$ problem is approached by a Bayesian latent variable representation and a single best replacement algorithm that moves one variable in or out at a time. For orthonormal designs the $\ell_0$ estimator is hard thresholding\index{hard thresholding} of $X^\top y$ at $\sqrt{\lambda}$; for general designs, continuous relaxations that approximate $\ell_0$ closely, such as the horseshoe\index{horseshoe} or nonconvex penalties like the smoothly clipped absolute deviation (SCAD) penalty \citep{fan2001}, often perform nearly as well.
+
+\section{Hierarchical duality}
+
+\citet{polsonscott2016duality} showed a duality between hierarchical priors and penalties. Every penalty that is a concave function of $\beta^2$ is an envelope (in the sense of convex analysis) of quadratic penalties, so the corresponding prior is a supremum of normal kernels over the scale; when the prior density is also completely monotone in $\beta^2$, it is a genuine normal scale mixture. Majorize minimize algorithms for the penalty and EM algorithms for the mixture model are the same algorithm. This duality explains why EM for the Laplace prior reproduces iteratively reweighted least squares for the lasso, with weights $1/|\beta_j|$, and why a local mode of the horseshoe posterior can be found by a sequence of weighted ridge regressions.
+
+\section{Choosing the global scale}
+
+The global scale $\tau$ controls the overall strength of shrinkage. Too large, and noise leaks into the estimate; too small, and signals are shrunk. A full Bayes treatment places a half Cauchy\index{half Cauchy} prior on $\tau$. An empirical Bayes\index{empirical Bayes} treatment maximizes the marginal likelihood\index{marginal likelihood}. A theoretical benchmark from posterior contraction theory sets $\tau\approx (s/n)\sqrt{\log(n/s)}$ when the number of signals $s$ is known. In practice the full Bayes approach is robust and avoids the collapse $\hat\tau=0$ that sometimes afflicts empirical Bayes when signals are few.
+
+\section{Regularization for deep networks}
+
+All of these priors can be placed on the weights of a deep network. Weight decay\index{weight decay} is ridge; $\ell_1$ penalties give sparse networks; horseshoe\index{horseshoe} priors on groups of weights prune whole units; spike and slab\index{spike and slab} priors give the sparse deep learners whose posterior concentration\index{posterior concentration} we discussed in Chapter~\ref{ch:dlbayes}. Our applied experience is that simple priors on the last layer, combined with heavy tailed priors on group scales for earlier layers, give most of the benefit at modest computational cost.
+
+\subsection*{Toward AGI}
+
+The universal prior of Chapter~\ref{ch:agi} gives weight proportional to $2^{-K}$, normalized to sum to one, to a model of prefix description length $K$. Shrinkage priors are its computable relatives: they favor simple explanations while leaving heavy tails for the rare large signal. A general agent that must find the few relevant features of each new task among many irrelevant ones faces exactly the sparse signal problem that the horseshoe was built for.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Penalties are priors: ridge is Gaussian, lasso is Laplace, best subset is a spike and slab.
+\item Normal scale mixtures turn shrinkage problems into sequences of weighted ridge regressions.
+\item The horseshoe shrinks noise strongly and leaves large signals almost untouched.
+\item The global scale controls the overall strength of shrinkage and is well handled by a half Cauchy prior.
+\end{itemize}
+
+\section*{Notes and further reading}
+The path from Tikhonov to the horseshoe is reviewed in \citet{ps2019reg}; the horseshoe was introduced in \citet{carvalho2010}, its global scale prior studied in \citet{polsonscott2012halfcauchy}, and its relation to the lasso surveyed in \citet{bhadra2019}. Hierarchical duality is in \citet{polsonscott2016duality} and Bayesian $\ell_0$ methods in \citet{polsonsun2019}.
+
+\begin{exercises}
+\item Show that ridge regression is the posterior mean under the Gaussian prior and compute its effective degrees of freedom $\tr\big(X(X^\top X+\lambda I)^{-1}X^\top\big)$ in terms of the singular values of $X$.
+\item Prove that if $\lambda\sim C^+(0,1)$ then $\kappa=1/(1+\lambda^2)$ has a Beta$(\tfrac12,\tfrac12)$ distribution.
+\item Show that the Laplace distribution is a normal scale mixture with exponential mixing on the variance, and derive the EM algorithm for the lasso that results.
+\item Implement the horseshoe Gibbs sampler for the normal means problem with $\tau=1$ using the auxiliary variable representation $\lambda^2\mid\nu\sim\text{IG}(1/2,1/\nu)$, $\nu\sim\text{IG}(1/2,1)$.
+\item Reproduce Figure~\ref{fig:lassopath} and overlay the posterior median path under a Laplace prior with the same $\lambda$, computed by MCMC, taking the observation variance to be one. Where do they differ?
+\end{exercises}

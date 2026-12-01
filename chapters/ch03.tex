@@ -1,0 +1,98 @@
+\chapter{Representing Functions: Kolmogorov and Arnold}\label{ch:kolmogorov}
+
+\section{Hilbert's thirteenth problem}
+
+In 1900 Hilbert asked whether the roots of the seventh degree equation $x^7+ax^3+bx^2+cx+1=0$, viewed as a function of the three coefficients, can be written as a composition of continuous functions of two variables. He conjectured that they cannot. In 1957 Kolmogorov's student Arnold refuted the conjecture by showing that every continuous function of three variables is such a composition, and in the same year Kolmogorov proved far more: \emph{every} continuous function of any number of variables is a superposition of continuous functions of one variable and the single function of two variables $(u,v)\mapsto u+v$ \citep{kolmogorov1957,arnold1957}.
+
+\begin{theorem}[Kolmogorov superposition]\label{thm:kst}
+There exist continuous increasing functions $\psi_{pq}:[0,1]\to\R$, for $p=1,\dots,d$ and $q=0,\dots,2d$, such that every continuous $f:[0,1]^d\to\R$ can be written as
+\begin{equation}\label{eq:kst}
+f(x_1,\dots,x_d) = \sum_{q=0}^{2d} g_q\Big(\sum_{p=1}^d \psi_{pq}(x_p)\Big)
+\end{equation}
+for continuous outer functions $g_q:\R\to\R$ that depend on $f$.
+\end{theorem}
+
+The striking feature is that the inner functions $\psi_{pq}$ do not depend on $f$. They provide a universal embedding of the cube into $\R^{2d+1}$, and all the information about $f$ lives in the $2d+1$ outer functions of one variable. Later refinements by Lorentz and Sprecher showed that one can take $\psi_{pq}(x) = \lambda_p\,\psi(x+q a)$ for a single inner function $\psi$, constants $\lambda_p$ that are rationally independent, and a small shift $a$; and that a single outer function $g$ suffices once the $q$th inner sum is translated by $q$, giving summands $g\big(\sum_p\lambda_p\psi(x_p+qa)+q\big)$ \citep{sprecher1965}. \citet{koppen2002} gave an explicit recursive construction of $\psi$.
+
+\section{Why the inner function must be wild}
+
+The theorem looks too good to be true, and in one sense it is: the inner function cannot be smooth. If the $\psi_{pq}$ were continuously differentiable, the map $x\mapsto (\sum_p\psi_{pq}(x_p))_q$ would be a smooth map from $\R^d$ to $\R^{2d+1}$, and a theorem of Vitushkin and Henkin \citep{vitushkin1967} shows that, for $d\ge2$, sums of the form \eqref{eq:kst} with fixed continuously differentiable inner functions and continuous outer functions cannot represent all continuous functions. Köppen's $\psi$ is continuous and strictly increasing, hence differentiable almost everywhere, but highly irregular, with a structure reminiscent of the Cantor staircase in Figure~\ref{fig:inner}.
+
+\fig{ch03_inner}{Monotone inner functions. The Cantor staircase is locally constant on a set of full measure; adding a strictly increasing component gives a continuous injective function of the type used in superposition theorems.}{fig:inner}
+
+The role of the inner functions is to make the embedding injective in a strong sense: for each $q$, the sum $\sum_p\lambda_p\psi(x_p+qa)$ separates points of a fine grid, and the $2d+1$ shifts ensure that for every point at least $d+1$ of the $q$ coordinates fall in ``good'' intervals where the separation holds. The outer functions then interpolate the values of $f$ along these separating coordinates, and because the intervals of the inner sum are disjoint for distinct grid cells, each cell can receive its own outer correction.
+
+For many years the theorem was regarded as irrelevant to computation. \citet{girosi1989} argued that the wild inner functions make it useless for learning. \citet{kurkova1991} and later authors countered that with smooth approximate inner functions and more than $2d+1$ terms one obtains practical networks. \citet{schmidthieber2021} revisited the theorem in the language of deep ReLU\index{ReLU} networks and showed that a modification that transfers the smoothness of $f$ to the outer function can be approximated well by deep networks, with most layers devoted to the inner function; the resulting rates still depend on the dimension, so they do not by themselves escape the curse of dimensionality\index{curse of dimensionality}.
+
+\section{Ridge functions and the universal approximation theorem}
+
+The superposition theorem is a cousin of the universal approximation\index{universal approximation} theorem for neural networks. A one hidden layer network computes
+\begin{equation}
+\hat f(x) = \sum_{k=1}^m c_k\,\sigma(w_k^\top x + b_k),
+\end{equation}
+a sum of \emph{ridge functions}, each constant along hyperplanes orthogonal to $w_k$ (Figure~\ref{fig:ridges}). \citet{cybenko1989} and \citet{hornik1989} showed that such sums are dense in the continuous functions on compact sets for sigmoidal $\sigma$, and later work extended density to every continuous $\sigma$ that is not a polynomial \citep{leshno1993}. Compared with \eqref{eq:kst}, the network uses a single fixed outer nonlinearity $\sigma$ and learns the inner linear maps, whereas Kolmogorov fixes the inner maps and learns the outer functions. The two theorems are dual descriptions of the same fact: compositions of one dimensional functions and addition are enough.
+
+\fig{ch03_ridges}{Ridge functions $\tanh(w(x-c))$ for different slopes and centers. Sums of such functions are dense in the continuous functions.}{fig:ridges}
+
+Density is not the same as efficiency. \citet{barron1993} showed that for functions on a ball of radius $r$ whose Fourier transform $\tilde f$ has a finite first moment $C_f = \int\|\omega\|\,|\tilde f(\omega)|\,d\omega$, a network with $m$ sigmoidal units achieves mean squared error of order $r^2C_f^2/m$, a rate in $m$ that does not depend on the dimension $d$. Figure~\ref{fig:ridgeerror} shows that even random ridge features, with only the outer coefficients fitted by least squares, achieve root mean squared error on the fitting grid that falls faster than the $m^{-1/2}$ reference, with fitted log log slope about $-0.97$, for the smooth target $f(x_1,x_2)=\sin(\pi x_1x_2)+x_1^2/2$; Figure~\ref{fig:ridgeapprox} shows the fitted surface.
+
+\fig{ch03_ridge_approx}{A smooth target and its approximation by 60 random ReLU ridge functions with least squares outer weights.}{fig:ridgeapprox}
+
+\fig{ch03_error}{Root mean squared error of random ridge approximations, measured on the fitting grid, as the number of terms grows, with an $m^{-1/2}$ reference line.}{fig:ridgeerror}
+
+\section{From superposition to architecture}
+
+Two architectures descend directly from Theorem~\ref{thm:kst}.
+
+\emph{Kolmogorov Arnold networks} (KANs), introduced by \citet{liu2025kan}, place a learnable univariate function, parametrized as a spline, on every edge of a network, and sum at the nodes. A KAN layer maps $x\in\R^{n}$ to $y\in\R^{m}$ by $y_j = \sum_i \phi_{ji}(x_i)$. Stacking two such layers with widths $d\to 2d+1\to 1$ reproduces the form \eqref{eq:kst} with all functions learned. Deeper KANs compose more layers. The authors report that small KANs match much larger multilayer perceptrons on scientific regression tasks and that the learned univariate functions are often interpretable, sometimes recognizably symbolic.
+
+\emph{Kolmogorov GAM networks} (KGAMs), introduced by \citet{spolson2025kgam}, take the opposite route and stay closer to the theorem: the inner embedding is fixed and \emph{independent of the function to be learned}, and only the outer functions are trained. Because the outer stage is a generalized additive model in the embedded coordinates, training reduces to fitting $2d+1$ (or more) univariate smoothers, a convex problem that can be solved by penalized least squares. The paper argues that this architecture is an efficient alternative to the transformer for encoding look up tables and dictionaries, which is the sense of its title, \emph{Kolmogorov GAM Networks are all you need!} Chapter~\ref{ch:kgam} develops KGAMs in detail, with examples.
+
+\section{The curse of dimensionality, revisited}
+
+Classical nonparametric regression in $d$ dimensions with smoothness $s$ achieves the minimax rate $n^{-2s/(2s+d)}$ in mean squared error. When $d$ is large and $s$ is fixed this rate is very slow. Superposition and compositional structure escape the curse in two ways.
+
+First, if $f$ is itself a composition of low dimensional smooth functions, as in \eqref{eq:kst} with smooth $g_q$ and an inner map of known form, the effective dimension is that of the constituent functions, not of $x$. Deep networks adapt to such hierarchical structure, which is one explanation of their success \citep{poggio2017}.
+
+Second, if the target has a sparse or low rank structure in some basis, Bayesian shrinkage (Chapter~\ref{ch:regularization}) adapts to it. The posterior concentration\index{posterior concentration} results of \citet{polsonrockova2018} show that sparse deep ReLU\index{ReLU} networks with spike and slab\index{spike and slab} priors attain near minimax rates for H\"older smooth functions, and frequentist analyses of sparse deep networks extend such rates to compositional function classes.
+
+\section{A worked example: additive structure after embedding}
+
+To see why an embedding helps, consider $f(x_1,x_2)=x_1x_2$. It is not additive in $(x_1,x_2)$. But on the positive quadrant $x_1x_2 = \exp(\log x_1+\log x_2)$, an outer function of a sum of inner functions, exactly the Kolmogorov form with one term. On all of $\R^2$ we can use the polarization identity
+\begin{equation}
+x_1x_2 = \tfrac14\big((x_1+x_2)^2 - (x_1-x_2)^2\big),
+\end{equation}
+two outer functions (the square, with signs) of two sums. More generally, any polynomial of degree $k$ in $d$ variables can be written as a linear combination of $k$th powers of affine functions $w^\top x+b$, so polynomial interactions are always captured by sums of ridge functions\index{ridge function}. The superposition theorem extends this from polynomials to all continuous functions at the price of the wild inner function.
+
+\section{Lessons for AI}
+
+The superposition theorem teaches three lessons that recur throughout the book.
+
+First, \emph{representation and learning can be separated}. A universal embedding followed by a simple learner is a powerful design. Random features\index{random features}, kernel methods, pretrained foundation models used as frozen encoders, and KGAMs\index{KGAM} all follow this pattern.
+
+Second, \emph{one dimensional functions are cheap}. Splines, quantile functions and monotone transforms of one variable can be fitted with high accuracy from modest data. Architectures that reduce learning to many univariate problems, such as KANs, KGAMs\index{KGAM} and the quantile networks\index{quantile network} of Chapter~\ref{ch:gbc}, inherit this efficiency.
+
+Third, \emph{the price of universality is paid somewhere}. In Kolmogorov's theorem it is paid by the irregular inner function; in deep networks by nonconvex optimization; in transformers\index{transformer} by the quadratic cost of dense self attention\index{attention}. Understanding where the price is paid is the key to designing fast algorithms.
+
+\subsection*{Toward AGI}
+
+A general agent must represent functions of very many variables that it has never been told the form of. Kolmogorov's theorem says that this is possible in principle with univariate building blocks and addition, so the obstacle to generality is not representation. It is finding the representation from data, which is a question of priors and algorithms.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Every continuous function of several variables is a superposition of univariate functions and addition.
+\item The inner functions of the theorem are universal but irregular; smooth approximations need more terms.
+\item Ridge function expansions, neural networks and KGAMs are dual ways of exploiting the theorem.
+\item Compositional structure is one route around the curse of dimensionality.
+\end{itemize}
+
+\section*{Notes and further reading}
+The original papers \citep{kolmogorov1957,arnold1957} are short; Sprecher's refinement \citep{sprecher1965} and Köppen's construction \citep{koppen2002} are the starting points for computation. The debate on relevance can be followed in \citet{girosi1989} and \citet{kurkova1991}, and the modern view in \citet{schmidthieber2021}. Approximation rates for networks are in \citet{barron1993}, and compositional arguments in \citet{poggio2017}.
+
+\begin{exercises}
+\item Write $f(x_1,x_2,x_3) = x_1x_2x_3$ on the positive orthant in the Kolmogorov form with one outer function. On all of $\R^3$, write it as a signed sum of four cubes of linear forms.
+\item Show that the Cantor function is continuous, nondecreasing, and constant on each removed middle third interval. Why can it not serve as an inner function by itself?
+\item Prove that a one hidden layer network with ReLU activation can represent any continuous piecewise linear function of one variable with $k\ge1$ breakpoints using $k+1$ units and an output bias.
+\item Repeat the experiment of Figure~\ref{fig:ridgeerror} with $d=5$ and $d=10$ for the target $\sin(\pi\prod_j x_j)$. Use a fixed sampling budget for fitting and a separate evaluation sample, and compare the empirical slopes over the same widths. How does the rate change?
+\item Explain why the KGAM training problem is convex in the outer function coefficients, whereas KAN training is not.
+\end{exercises}

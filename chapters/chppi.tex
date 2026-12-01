@@ -1,0 +1,62 @@
+\chapter{Inference with Predictions: PPI and Conformal Methods}\label{ch:ppi}
+
+\section{Using AI predictions in statistical inference}
+
+AI models now produce predictions cheaply for data that would be expensive to label by hand: protein structures, satellite image classifications, sentiment scores for documents, diagnoses from images. It is tempting to treat these predictions as data and to compute estimates and confidence intervals from them. This is a mistake whenever the prediction bias is large relative to the width of the interval. Two families of methods allow valid inference that still benefits from the predictions. Prediction powered inference corrects the bias with a small labeled sample. Conformal prediction wraps any predictor in intervals with guaranteed coverage.
+
+\section{The danger of imputing labels}
+
+Suppose we want the mean $\theta=\E[Y]$ of an outcome. We have a model $f$ whose predictions $f(X)$ are available for a large unlabeled sample of size $N$, and true labels for a small sample of size $n$. If we average the predictions on the unlabeled sample and report a standard confidence interval, the interval is centered near $\E[f(X)]$, not at $\theta$. Figure~\ref{fig:ppinaive} shows the consequence: with $N=5000$ predictions, a prediction bias of 0.1 already drives the coverage of a nominal 95 percent interval to essentially zero, because the interval is narrow and confidently wrong.
+
+\fig{chppi_naive}{Coverage of a confidence interval computed by treating model predictions as data, as the bias of the model grows.}{fig:ppinaive}
+
+\section{Prediction powered inference}
+
+\citet{angelopoulos2023} proposed the prediction powered estimator
+\begin{equation}
+\hat\theta_{\text{PP}} = \frac1N\sum_{j=1}^Nf(\tilde X_j) + \frac1n\sum_{i=1}^n\big(Y_i - f(X_i)\big),
+\end{equation}
+the average prediction $\bar f_N$ on the unlabeled data plus a correction, the rectifier, estimated on the labeled data. It is unbiased for $\theta$ whatever the quality of $f$. Its variance is $\operatorname{Var}(f(X))/N+\operatorname{Var}(Y-f(X))/n$, which is smaller than the classical $\operatorname{Var}(Y)/n$ when the predictions are good and $N$ is much larger than $n$, because the residual variance is smaller than the outcome variance. Figure~\ref{fig:ppiwidth} compares interval widths and coverage as the labeled sample grows: prediction powered intervals are narrower at every sample size and keep their nominal coverage, even though the model is biased.
+
+\fig{chppi_width}{Interval width (left) and coverage (right) of classical and prediction powered intervals, with a biased prediction model and 5000 unlabeled points.}{fig:ppiwidth}
+
+The estimator is a control variate, a classical variance reduction device of Monte Carlo, and also a difference estimator from survey sampling, in which an auxiliary variable known for the whole population improves an estimate from a sample. In \citet{datta2025ppi} we made this connection explicit and extended prediction powered inference to informative labeling, where the probability that a unit is labeled depends on its features. The rectifier is then replaced by its inverse probability weighted version, in Horvitz Thompson or Hájek form, and the resulting estimator remains valid when the inclusion probabilities are estimated from a correctly specified model. The extension matters because in practice labels are rarely collected at random: experts label the cases they find interesting or difficult.
+
+From a Bayesian viewpoint, the prediction model is prior information about the outcome, and the labeled sample updates it. A Bayesian version places a prior on the rectifier and propagates its posterior, which gives similar intervals for large samples and better behavior, with a well chosen prior, when the labeled sample is very small.
+
+\section{Conformal prediction}
+
+Conformal prediction \citep{vovk2005} answers a different question: given any predictor, how can we form prediction intervals for new outcomes with guaranteed coverage? Split conformal prediction fits the model on one part of the data, computes absolute residuals $R_i=|Y_i-\hat f(X_i)|$ on a calibration set of size $m$, and uses
+\begin{equation}
+\hat C(x) = \big[\hat f(x)-\hat q,\;\hat f(x)+\hat q\big],
+\end{equation}
+where $\hat q$ is the $\lceil(m+1)(1-\alpha)\rceil$th smallest of the $R_i$ (infinite if that index exceeds $m$). If the calibration and test points are exchangeable, the new outcome lies in $\hat C(X_{\text{new}})$ with probability at least $1-\alpha$, for any model and any data distribution. Figure~\ref{fig:conformal} applies the method to a fifth degree polynomial fit with heteroskedastic noise. On 5000 fresh test points the empirical coverage is 0.882, close to the nominal 0.9; the guarantee holds on average over calibration sets, the true coverage given a single calibration set of 300 points varies by about 1.7 percentage points around the target, and each test set gives only a noisy estimate of the coverage of its band. The band has constant width, so it overcovers where the noise is small and undercovers where it is large. Conformalized quantile regression, which applies the same calibration to the quantile networks\index{quantile network} of Chapter~\ref{ch:gbc}, adapts the width to the local noise.
+
+\fig{chppi_conformal}{Split conformal 90 percent prediction band around a polynomial fit with heteroskedastic noise.}{fig:conformal}
+
+\section{Guarantees and their limits}
+
+Both methods provide finite sample guarantees under weak assumptions, which is why they are popular for AI systems whose internal workings are opaque. Their guarantees are marginal: they hold on average over the population, not conditionally on a particular input. Informative distribution free intervals with conditional coverage at every $x$ are impossible without assumptions \citep{vovk2012,lei2014}, and approximate conditional coverage is where Bayesian modeling of the residual distribution helps. Both methods also rely on exchangeability, which fails under distribution shift; weighted versions with likelihood ratio weights restore validity when the shift is known, which brings us back to inverse probability weighting.
+
+\subsection*{Toward AGI}
+
+Prediction powered inference is verification in miniature: a small set of trusted labels corrects a large set of machine predictions and yields a valid conclusion. Condition (\ref{eq:vermix}) of Chapter~\ref{ch:verify} is the same idea applied to rewards.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Treating biased predictions as data can give narrow intervals with poor coverage.
+\item Prediction powered inference corrects bias with a labeled sample and keeps validity.
+\item Inverse probability weighting extends PPI to informative labeling.
+\item Conformal prediction gives distribution free marginal coverage for any model.
+\end{itemize}
+
+\section*{Notes and further reading}
+PPI is \citet{angelopoulos2023}, our IPW extension \citet{datta2025ppi}, and conformal prediction \citet{vovk2005}.
+
+\begin{exercises}
+\item Show that the prediction powered estimator is unbiased and derive its variance.
+\item Find the optimal weight $\lambda$ in the estimator $\lambda\bar f_N+\frac1n\sum(Y_i-\lambda f(X_i))$ and relate it to the control variate coefficient.
+\item Prove the coverage guarantee of split conformal prediction using the exchangeability of the calibration residuals and the test residual.
+\item Implement conformalized quantile regression for the example of Figure~\ref{fig:conformal} and compare the conditional coverage in the middle and at the ends of the range, grouping the test inputs into bins of $X$ and computing the coverage in each bin.
+\item Derive the inverse probability weighted rectifier for prediction powered inference when labeling depends on $X$.
+\end{exercises}

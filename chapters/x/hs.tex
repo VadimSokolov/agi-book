@@ -1,0 +1,52 @@
+\section{Theory of the horseshoe}
+
+The informal claims of the previous section, a pole at zero and heavy tails, can be made exact. The bounds in the following result are Theorem 1 of \citet{carvalho2010}; the exact form follows from the same scale mixture.
+
+\begin{theorem}[Horseshoe density bounds]\label{thm:hsbounds}
+Let $\theta\mid\lambda\sim\N(0,\lambda^2)$ with $\lambda\sim C^+(0,1)$, and let $K=(2\pi^3)^{-1/2}$. The marginal density of $\theta$ is
+\begin{equation}\label{eq:hsdensity}
+p(\theta) = K\,e^{\theta^2/2}\,E_1\big(\theta^2/2\big), \qquad E_1(x)=\int_1^\infty \frac{e^{-xt}}{t}\,dt,
+\end{equation}
+and for every $\theta\neq0$,
+\begin{equation}\label{eq:hsbounds}
+\frac K2\log\Big(1+\frac{4}{\theta^2}\Big) \;<\; p(\theta) \;<\; K\log\Big(1+\frac{2}{\theta^2}\Big).
+\end{equation}
+In particular $p(\theta)\to\infty$ as $\theta\to0$, and $p(\theta)$ decays like $\theta^{-2}$ as $|\theta|\to\infty$.
+\end{theorem}
+
+\begin{proof}
+Write the marginal as a mixture over the local scale,
+\[
+p(\theta) = \int_0^\infty \frac{1}{\sqrt{2\pi}\,\lambda}\exp\Big(-\frac{\theta^2}{2\lambda^2}\Big)\,\frac{2}{\pi(1+\lambda^2)}\,d\lambda .
+\]
+Substitute $u=1/\lambda^2$, so that $d\lambda=-\tfrac12u^{-3/2}du$ and $1/(1+\lambda^2)=u/(1+u)$. The powers of $u$ cancel and
+\[
+p(\theta) = K\int_0^\infty \frac{e^{-\theta^2u/2}}{1+u}\,du = K\,e^{\theta^2/2}\int_1^\infty\frac{e^{-\theta^2t/2}}{t}\,dt,
+\]
+with $t=1+u$, which is \eqref{eq:hsdensity}. The exponential integral satisfies the inequalities $\tfrac12e^{-x}\log(1+2/x)<E_1(x)<e^{-x}\log(1+1/x)$ for $x>0$ (NIST Digital Library of Mathematical Functions, equation 6.8.1). Setting $x=\theta^2/2$ gives \eqref{eq:hsbounds}. Both bounds diverge logarithmically at the origin, and since $\log(1+c/\theta^2)\sim c/\theta^2$ for large $\theta$ the tails are of Cauchy order.
+\end{proof}
+
+Figure~\ref{fig:hsbounds} plots the density, the two bounds, and a histogram of four hundred thousand draws from the half Cauchy mixture. The bounds stay within a factor of two of each other over the whole plotted range, more than four orders of magnitude in $|\theta|$. The pole at zero is what lets the horseshoe shrink noise aggressively, and the polynomial tails are what let it leave large signals alone; the Laplace prior, with a bounded density and exponential tails, has neither property.
+
+\fig{ch05_hs_bounds}{The horseshoe marginal density of Theorem~\ref{thm:hsbounds} with its upper and lower bounds on logarithmic axes, a simulation check, and the standard normal density for comparison.}{fig:hsbounds}
+
+The two features have separate consequences for the estimator. Combine Tweedie's formula \eqref{eq:tweedie} with the fact that the marginal of $y=\theta+\epsilon$ is again a scale mixture, now with variance $1+\lambda^2$, whose tails are also of order $y^{-2}$.
+
+\begin{proposition}[Tail robustness]\label{prop:hstail}
+Under the standard horseshoe prior of Theorem~\ref{thm:hsbounds}, with $y\mid\theta\sim\N(\theta,1)$ and $m(y)$ the marginal density of $y$, the posterior mean satisfies $\E[\theta\mid y]=y+\frac{d}{dy}\log m(y)$ and $|\E[\theta\mid y]-y|\to0$ as $|y|\to\infty$.
+\end{proposition}
+
+\begin{proof}
+The first statement is Tweedie's formula. For the second, write $m(y)=\int\N(y\mid0,1+\lambda^2)\,p(\lambda)\,d\lambda$ in terms of $\kappa=1/(1+\lambda^2)$, which is Beta$(\tfrac12,\tfrac12)$, and set $t=y^2/2$. Then $m(y)\propto I_0(t)$ with $I_j(t)=\int_0^1\kappa^j(1-\kappa)^{-1/2}e^{-t\kappa}\,d\kappa$, and differentiating under the integral gives $\frac{d}{dy}\log m(y)=-y\,I_1(t)/I_0(t)$. As $t\to\infty$ both integrals are dominated by $\kappa$ near zero, where $(1-\kappa)^{-1/2}\to1$, so $I_0(t)\sim1/t$ and $I_1(t)\sim1/t^2$. The score is therefore asymptotic to $-y/t=-2/y$ and vanishes in the limit.
+\end{proof}
+
+By contrast the lasso estimate applies a constant shrinkage, equal to its soft threshold $\lambda$, to every large observation, and the ridge estimate shrinks in proportion to $y$.
+
+\subsection{Risk}
+
+How much do these properties matter for estimation error? For vectors of length $n$ with at most $s$ nonzero entries, the minimax squared error risk is asymptotically $2s\log(n/s)$ as $s/n\to0$ \citep{donoho1992}. \citet{vanderpas2014} proved that the horseshoe posterior mean attains this rate, up to a constant, when the global scale is of order $\tau\approx(s/n)\sqrt{\log(n/s)}$, and that the posterior contracts around the truth at the same rate.
+
+Figure~\ref{fig:hsrisk} checks the theory by simulation with $n=400$ and signals of size 5, averaging over 40 replications. Maximum likelihood, which does no shrinkage, has risk close to $n=400$ regardless of sparsity. Soft thresholding at the universal threshold $\sqrt{2\log n}$ does well for very sparse vectors but pays its constant bias on every signal, so its risk grows quickly with $s$. The horseshoe with $\tau=1$ is better than the threshold rule once there are more than a handful of signals, but with $\tau$ fixed it does not shrink the many noise coordinates enough when signals are rare. With the theoretical global scale the horseshoe is best throughout the sparse regime and tracks the minimax rate: at $s=10$ the four risks are 402, 127, 108 and 30. This is the quantitative case for learning $\tau$, by a half Cauchy prior or by marginal likelihood, rather than fixing it.
+
+\fig{ch05_hs_risk}{Total squared error in the sparse normal means problem with $n=400$ and signals of size 5, against the number of signals. The dotted line is the minimax rate $2s\log(n/s)$.}{fig:hsrisk}
+

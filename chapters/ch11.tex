@@ -1,0 +1,94 @@
+\chapter{Vertical Likelihood, Counting and Random Polynomial Time}\label{ch:vertical}
+
+\section{Normalizing constants}
+
+The marginal likelihood\index{marginal likelihood} $Z=\int L(\theta)\pi(\theta)\,d\theta$ is the central quantity in Bayesian model comparison, in statistical physics (where it is the partition function\index{partition function}), and in counting problems (where it is the number of objects with a property). It is notoriously hard to compute because the integrand is concentrated on a tiny region of a high dimensional space. Importance sampling fails when the proposal misses that region; the harmonic mean estimator of $1/Z$ often has infinite variance; and naive Monte Carlo from the prior almost never lands where the likelihood is large.
+
+\section{The vertical representation}
+
+\citet{polsonscott2014vertical} proposed to change the order of integration. Define the prior survival function of the likelihood,
+\begin{equation}
+X(\lambda) = \Prob_\pi\big(L(\theta)>\lambda\big),
+\end{equation}
+the prior mass of the set where the likelihood exceeds level $\lambda$. Then by Tonelli's theorem,
+\begin{equation}\label{eq:vertical}
+Z = \int_0^\infty X(\lambda)\,d\lambda = \int_0^1 L(u)\,du,
+\end{equation}
+where $L(u)=\sup\{\lambda\ge0:X(\lambda)>u\}$ (zero if the set is empty) is the generalized inverse of the nonincreasing function $X$. The first form integrates horizontally slicing in likelihood; the second, used by Skilling's nested sampling\index{nested sampling} \citep{skilling2006}, integrates over prior mass. Figure~\ref{fig:vertical} shows $X(\lambda)$ for three likelihood shapes: the more concentrated the likelihood, the faster the prior mass above each level falls. Both representations reduce a high dimensional integral to a one dimensional one, and the difficulty is moved into estimating $X(\lambda)$ at a sequence of levels.
+
+\fig{ch11_vertical}{The vertical representation of the marginal likelihood. The area under each curve is $Z$.}{fig:vertical}
+
+The vertical view suggests choosing a sampling distribution that spreads effort evenly over likelihood levels rather than over parameter space. Polson and Scott showed that a family of weighted sampling distributions, $p_w(\theta)\propto w(L(\theta))\,\pi(\theta)$, produces estimators of $Z$ with finite variance under weak conditions on $w$, including models for which importance sampling from the posterior (the harmonic mean estimator of $1/Z$) has infinite variance. The connection to slice sampling\index{slice sampling} is direct: the auxiliary height in a slice sampler is exactly a likelihood level.
+
+\input{chapters/x/vert}
+
+\section{Split sampling and rare events}
+
+Counting and rare event estimation have the same structure. To estimate a small probability $p=\Prob(S(\theta)>s^\star)$, write it as a product of conditional probabilities across an increasing ladder of thresholds $s_0<s_1<\cdots<s_K=s^\star$,
+\begin{equation}
+p = \Prob(S>s_0)\prod_{k=1}^K \Prob\big(S>s_k\mid S>s_{k-1}\big),
+\end{equation}
+and estimate each factor by MCMC restricted to the previous level set. Each factor is moderate, so each is estimated accurately. \citet{birgechangpolson2013} developed split sampling\index{split sampling}, a related auxiliary variable MCMC that moves across the levels, and connected it with the vertical likelihood\index{vertical likelihood}. The relative error of the product grows only with the number of levels, which grows logarithmically in $1/p$.
+
+\section{Counting N queens}
+
+The $N$ queens problem asks for placements of $N$ queens on an $N\times N$ board with no two attacking each other. The number of solutions $Q(N)$ is known exactly only up to $N=29$ (OEIS sequence A000170), and grows superexponentially: \citet{simkin2021} proved that $Q(N) = \big((1+o(1))\,N e^{-\alpha}\big)^N$ with $\alpha\approx1.944$, so $\log Q(N)=N\log N-\alpha N+o(N)$, and $(0.143N)^N$ with $0.143\approx e^{-\alpha}$ is the corresponding rounded form. \citet{nobel2023} later computed sharper numerical bounds on $\alpha$. In \citet{ps2024queens} we treated counting $N$ queens as a vertical likelihood\index{vertical likelihood} problem. Represent a placement as a permutation $q$ (queen in row $i$ sits in column $q_i$, which rules out row and column attacks), define the energy $E(q)$ as the number of attacking diagonal pairs, and write
+\begin{equation}
+Q(N) = N!\;\Prob_{\text{uniform}}\big(E(q)=0\big).
+\end{equation}
+The probability is a rare event estimated by a ladder of energy levels with MCMC moves that swap two rows, the ladder scheme of the previous section.
+
+Table~\ref{tab:queens} lists the exact counts for $4\le N\le11$, which we computed by bitmask backtracking for this book, and Figure~\ref{fig:queenscounts} compares them with the asymptotic formula. Even at these small sizes the asymptotic formula captures the broad growth on the log scale, although small boards fluctuate, for example from $Q(5)=10$ to $Q(6)=4$.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Exact numbers of $N$ queens solutions, computed by bitmask backtracking.}\label{tab:queens}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+$N$ & 4 & 5 & 6 & 7 & 8 & 9 & 10 & 11\\
+\midrule
+$Q(N)$ & 2 & 10 & 4 & 40 & 92 & 352 & 724 & 2680\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\fig{ch11_counts}{Exact counts of $N$ queens solutions and the asymptotic growth $(0.143N)^N$ on a log scale.}{fig:queenscounts}
+
+Finding a single solution is easy compared with counting them. Figure~\ref{fig:queenboards} shows solutions for $N=8$ and $N=16$ found by a swap search on the energy that selects one conflicted row, swaps it with a random row, and accepts the swap by the Metropolis rule as a heuristic, and Figure~\ref{fig:queenenergy} shows the energy traces for $N=30$, $50$ and $80$. The energy falls quickly to a handful of conflicts, then the chain spends most of its time removing the last few, which is the typical behavior of constraint satisfaction near the solution set.
+
+\fig{ch11_boards}{Solutions of the 8 and 16 queens problems found by permutation Metropolis.}{fig:queenboards}
+
+\fig{ch11_energy}{Energy (number of attacking pairs) along Metropolis runs for three board sizes.}{fig:queenenergy}
+
+\section{Random polynomial time}
+
+When is approximate counting feasible? A fully polynomial randomized approximation scheme (FPRAS) estimates a count to within a factor $1\pm\epsilon$ with probability at least $3/4$ in time polynomial in the input size and $1/\epsilon$. The key insight of Jerrum, Valiant and Vazirani is that approximate counting and approximate uniform sampling are equivalent for self reducible problems. Rapidly mixing Markov chains therefore yield counting algorithms.
+
+The first author's early work belongs to this circle. \citet{applegate1990} gave random polynomial time\index{random polynomial time} algorithms for sampling from log concave distributions, and \citet{frieze1994} sharpened the analysis of sampling log concave densities, which underlies polynomial time volume computation for convex bodies. The question in our N queens\index{N queens} paper is whether vertical likelihood\index{vertical likelihood} ladders give a polynomial time approximate counting scheme for this nonconvex combinatorial problem. The empirical evidence is encouraging; a proof would require bounds on the mixing time of the restricted chains at each energy level.
+
+\section{Why counting matters for AI}
+
+Counting appears whenever an AI system must reason about the number of ways something can happen: the probability of a rare failure, the evidence for a model, the entropy of a policy, the number of legal continuations in a game. In language models\index{language model} the partition function\index{partition function} of the softmax is a count weighted by exponentiated scores, and estimating it efficiently is the reason for sampled softmax and noise contrastive estimation. In game playing, the number of winning continuations from a position is a better guide than a single principal variation. The vertical view, which turns integration over a huge space into integration over a one dimensional likelihood axis, is a unifying idea for all of these problems.
+
+\subsection*{Toward AGI}
+
+Search problems whose answers are hard to find and easy to check are the natural habitat of a general problem solver, and the asymmetry between finding and checking is what makes the generate and verify strategy of Chapter~\ref{ch:verify} work. Counting and rare event simulation are the hard cases, and vertical likelihood methods are our tools for them.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item The marginal likelihood is a one dimensional integral of prior mass over likelihood levels.
+\item Weighting by likelihood levels gives estimators with finite variance where harmonic means fail.
+\item Rare events and counts are products of moderate conditional probabilities along a ladder.
+\item For self reducible problems, approximate counting is equivalent to approximate sampling, and rapidly mixing chains give both.
+\end{itemize}
+
+\section*{Notes and further reading}
+Vertical likelihood is in \citet{polsonscott2014vertical}, nested sampling in \citet{skilling2006}, and split sampling in \citet{birgechangpolson2013}. The N queens application is \citet{ps2024queens} and the asymptotic count \citet{simkin2021}. Random polynomial time sampling of log concave densities is in \citet{applegate1990} and \citet{frieze1994}.
+
+\begin{exercises}
+\item Prove the second equality in \eqref{eq:vertical}, $\int_0^\infty X(\lambda)\,d\lambda=\int_0^1 L(u)\,du$, using Tonelli's theorem.
+\item For a normal model with a normal prior, find the condition on the prior and likelihood variances under which the harmonic mean estimator of $1/Z$, the average of $1/L(\theta)$ over posterior draws, has infinite variance.
+\item Implement split sampling to estimate $\Prob(Z_1+\cdots+Z_{50}>40)$ for independent standard normals and compare with the exact value.
+\item Extend the bitmask counter to $N=14$ and check the value $Q(14)=365596$.
+\item Design a ladder of energy levels for counting 20 queens and estimate $Q(20)$. The exact value is $39029188884$.
+\end{exercises}

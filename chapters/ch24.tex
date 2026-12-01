@@ -1,0 +1,86 @@
+\chapter{AlphaZero and the Game of Chess}\label{ch:alphazero}
+
+\section{From Shannon to AlphaZero}
+
+Chess has been the laboratory of AI since \citet{shannon1950}. For seventy years the dominant approach followed his type A design: search the game tree as deeply as possible with alpha beta pruning, and evaluate the leaves with a hand crafted function of material, mobility, king safety and pawn structure. Deep Blue defeated Kasparov in 1997 with this recipe and special purpose hardware. Stockfish\index{Stockfish} refined it to superhuman strength on ordinary computers.
+
+AlphaZero\index{AlphaZero} \citep{silver2018} replaced both pillars. Its evaluation is a deep residual network that outputs, for a position $s$, a vector of move probabilities $p(s)$ (the policy) and a scalar estimate $v(s)\in[-1,1]$ of the expected game outcome (the value). Its search is Monte Carlo tree search\index{Monte Carlo tree search} guided by those outputs. And its knowledge comes entirely from self play\index{self play}, starting from random weights and the rules of the game. After about nine hours of training on specialized hardware it defeated Stockfish\index{Stockfish} 8 in a 1000 game match with 155 wins, 6 losses and 839 draws, at three hours per game plus 15 seconds per move.
+
+\section{The network}
+
+The input is a stack of planes encoding the board: one plane per piece type and color for the current position and the last seven positions, plus planes for castling rights, side to move and repetition counts. A tower of residual convolutional blocks transforms the planes, and two heads produce the outputs: a policy over 4672 move encodings and a value. The loss for a position from self play\index{self play}, with search probabilities $\pi$ and final outcome $z$, is
+\begin{equation}\label{eq:azloss}
+\ell(\theta) = (z - v_\theta(s))^2 - \pi^\top\log p_\theta(s) + c\,\|\theta\|^2,
+\end{equation}
+a squared error for the value, a cross entropy for the policy, and weight decay\index{weight decay}. In the language of this book, it is a negative log posterior with a Gaussian prior, fitted to targets produced by search.
+
+\section{Monte Carlo tree search with PUCT}
+
+The search builds a tree from the current position. Each edge $(s,a)$ stores a visit count $N(s,a)$, a total value $W(s,a)$, a mean value $Q(s,a)=W/N$ (all three zero before the first visit), and the network's prior probability $P(s,a)$, the component of $p(s)$ for action $a$. A simulation descends from the root by choosing at each node
+\begin{equation}\label{eq:puct}
+a = \argmax_a\Big\{Q(s,a) + c_{\text{puct}}\,P(s,a)\,\frac{\sqrt{\sum_bN(s,b)}}{1+N(s,a)}\Big\},
+\end{equation}
+until it reaches a leaf, which it expands by calling the network, or scores by the rules if the game is over. The leaf's value is backed up along the path, flipping sign at each level. After a fixed number of simulations (800 during AlphaZero\index{AlphaZero}'s self play\index{self play}), the move is chosen in the opening in proportion to the root visit counts, and the most visited move is played later in self play and in matches.
+
+The second term in \eqref{eq:puct} is an exploration bonus. Figure~\ref{fig:puct} plots it as a function of the visits to an action: it starts large for actions the network likes, and decays like $1/N(s,a)$, so search effort shifts toward actions whose estimated value $Q$ is high. This is a variant of the upper confidence bound\index{upper confidence bound} rule for bandits \citep{auer2002}, adapted to use a prior. We study the bandit view in Chapter~\ref{ch:go}.
+
+\fig{ch24_puct}{The PUCT exploration bonus as a function of visits, for three combinations of prior probability and exploration constant, with 1000 visits to the parent.}{fig:puct}
+
+\section{Search as policy improvement}
+
+The key insight of AlphaZero\index{AlphaZero} is that search usually improves the policy. The visit distribution $\pi$ at the root after many simulations is a better policy than the network's raw prior $p$, because it incorporates lookahead. Training the network to match $\pi$ distills search into the network; the improved network then makes the next search stronger. This loop is approximate policy iteration in which the policy improvement step is MCTS and the policy evaluation step is regression on game outcomes. From the Bayesian perspective, the prior $P(s,a)$ is updated by the evidence of the simulations into the posterior $\pi(s,a)$, and the network learns to anticipate the posterior.
+
+\section{A worked example: tic tac toe}
+
+To see MCTS at work we implemented a plain UCT\index{UCT} search (uniform priors, random rollouts) for tic tac toe. Figure~\ref{fig:tttvisits} shows the visit counts at the root of the empty board after 4000 simulations: the center receives by far the most visits, about 2600 of the 4000, which is the move this search rates highest, although with perfect play every first move leads to a draw. The remaining counts are small and noisy, and with plain random rollouts they do not separate corners from edges cleanly. Figure~\ref{fig:tttstrength} plays MCTS against a random opponent as the number of simulations per move grows: with a few hundred simulations MCTS almost never loses. When two MCTS players with 800 simulations per move play each other, all forty games in our run were drawn, the game theoretic value of tic tac toe.
+
+\figw{ch24_ttt_visits}{UCT visit counts for each first move of tic tac toe after 4000 simulations.}{fig:tttvisits}{0.7}
+
+\fig{ch24_ttt_strength}{Results of MCTS, playing first, against a random player as the number of simulations per move increases, each setting tested in 60 games.}{fig:tttstrength}
+
+\section{Mobility and the geometry of the board}
+
+Why do pieces gain value in the center? The simplest answer is mobility. Figure~\ref{fig:mobility} counts the squares each piece attacks from every square of an empty board. A knight attacks eight squares from the center and two from a corner; a bishop thirteen from the center and seven from a corner; a rook always fourteen; a queen 27 from the center and 21 from a corner. Classical evaluation functions encoded such facts in piece square tables. Neural evaluation learns richer versions, conditioned on the whole position. The value of chess squares study \citep{gupta2023squares} estimated position dependent piece values with deep Q learning\index{Q learning}, bridging the two views.
+
+\fig{ch24_mobility}{Number of squares attacked from each square on an empty board for knight, bishop, rook and queen.}{fig:mobility}
+
+The knight's geometry also gives a classical search problem. A knight's tour\index{knight's tour} visits every square once. Warnsdorff's 1823 rule, always move to the square with the fewest onward moves to unvisited squares, finds tours greedily, with ties broken by a fixed square order, and Figure~\ref{fig:tour} shows one from a corner. The rule is a heuristic for a constrained search, of the same kind as the move ordering heuristics that make alpha beta search efficient.
+
+\figw{ch24_knight_tour}{A knight's tour found by Warnsdorff's greedy rule. Numbers give the order of visits.}{fig:tour}{0.75}
+
+\section{Competing paradigms: Plaskett's puzzle}
+
+In \citet{maharaj2022chess} we compared Stockfish\index{Stockfish} 14 and Leela Chess Zero\index{Leela Chess Zero}, the open source reimplementation of the AlphaZero\index{AlphaZero} approach, on Plaskett's puzzle\index{Plaskett's puzzle}, a famous endgame study that requires a fifteen move solution with underpromotion and subtle tactics. The study became famous in 1987 when Jim Plaskett posed it at a tournament, and among the strong players present only Mikhail Tal solved it. Stockfish, with its broad and very fast alpha beta search, found the solution far more efficiently than Leela, whose policy network assigns low prior probability to the quiet and counterintuitive moves the study requires. The PUCT\index{PUCT} rule \eqref{eq:puct} rarely explores a move with a small prior, so the network's blind spots become the search's blind spots.
+
+The lesson is that learned priors are powerful in typical positions and fragile in atypical ones, and that a broad search is a safeguard against confident mistakes. We asked whether machines can possess a form of imagination, the ability to consider moves that pattern recognition dismisses, and suggested that hybrid systems combining learned evaluation with broad search are the most robust. Modern Stockfish\index{Stockfish} has in fact moved in that direction, adopting an efficiently updatable neural network evaluation inside its alpha beta search.
+
+\section{Karpov, sacrifices and style}
+
+Chess AI also changes how we understand human play. In \citet{maharaj2021karpov} we analyzed Anatoly Karpov's queen sacrifices with Stockfish 14 and its neural network evaluation, measuring how sound sacrifices that look speculative to material based evaluation turn out to be, and compared them with his rook and knight sacrifices. AlphaZero\index{AlphaZero}'s own games were notable for long term pawn sacrifices and for pushing the rook pawn, ideas that strong players adopted after seeing them.
+
+\section{Planning with learned dynamics}
+
+MuZero\index{MuZero} \citep{schrittwieser2020} extended AlphaZero\index{AlphaZero} to settings where the rules are not given, by learning a model of the dynamics in a latent space and searching in that space. The same architecture played chess, shogi, Go and Atari games. The principle carries over to planning problems in operations, logistics and science: learn a model, search with it, and distill the search back into the model.
+
+\subsection*{Toward AGI}
+
+AlphaZero is the clearest existence proof in the case for AGI. It shows that a world model given by the rules, a learned prior and value, search and a perfect verifier are together enough for superhuman play in board games. Chapter~\ref{ch:agi} asked which of these four ingredients is hardest to supply outside a game, and answered: the verifier.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item AlphaZero replaces handcrafted evaluation with a policy value network trained by self play.
+\item PUCT search uses the network's policy as a prior and improves it into a posterior.
+\item Training on search outputs distills search into the network.
+\item Learned priors create blind spots that broad search can repair.
+\end{itemize}
+
+\section*{Notes and further reading}
+AlphaZero is \citet{silver2018}, MuZero \citet{schrittwieser2020}. Our comparison of Stockfish and Leela on Plaskett's puzzle is \citet{maharaj2022chess}, Karpov's sacrifices \citet{maharaj2021karpov}, and the value of squares \citet{gupta2023squares}.
+
+\begin{exercises}
+\item Show that the AlphaZero loss \eqref{eq:azloss} is, up to an additive constant, the negative log posterior of a model in which $z$ is normal with mean $v_\theta(s)$ and variance one half, the search policy $\pi$ is a multinomial observation with probabilities $p_\theta(s)$ and fractional counts $\pi$, and $\theta$ has a Gaussian prior.
+\item Implement MCTS with PUCT for connect four using a simple handcrafted prior and compare it with uniform priors.
+\item Explain why choosing moves in proportion to visit counts at the root, rather than greedily, matters for exploration during self play.
+\item Compute the average number of squares a knight attacks from a random square on an empty board, and do the same for a bishop. What does this suggest about their relative values in open positions?
+\item Construct a position in which a policy network with a low prior on the winning move would cause MCTS with 800 simulations to miss it, and, for given values of the other moves and a given $c_{\text{puct}}$, estimate the prior below which the move is never searched.
+\end{exercises}

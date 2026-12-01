@@ -1,0 +1,39 @@
+\chapter*{Notation}
+\addcontentsline{toc}{chapter}{Notation}
+\markboth{Notation}{Notation}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbol & Meaning\\
+\midrule
+$y$, $x$ & data: responses and inputs\\
+$\theta$, $\beta$ & parameters; regression coefficients; KL weight in Part V\\
+$\zeta$ & verifier false pass rate in Part V\\
+$p(\theta\mid y)$ & posterior density\\
+$p(\tilde y\mid y)$ & posterior predictive density\\
+$\E$, $\Prob$ & expectation and probability\\
+$\N(\mu,\sigma^2)$ & normal distribution\\
+$C^+(0,1)$ & standard half Cauchy distribution\\
+$\text{PG}(b,c)$ & Pólya Gamma distribution\\
+$\lambda_j$, $\tau$ & local and global shrinkage scales (Chapter~\ref{ch:regularization})\\
+$\kappa$ & shrinkage weight $1/(1+\lambda^2)$ (at $\tau=1$)\\
+$\omega_i$ & latent mixing variable or EM weight\\
+$\prox_{\lambda g}$ & proximal operator of $g$ (Part II)\\
+$\rho_\tau$ & check loss at quantile level $\tau$ (Part III)\\
+$G(y,u)$ & generator: data and noise to a posterior draw\\
+$Z$, $X(\lambda)$ & evidence; prior mass above likelihood level $\lambda$ (Part II)\\
+$k(x,x')$, $K$ & kernel function and kernel matrix\\
+$\alpha_{ts}$ & attention weight of token $t$ on token $s$\\
+$g_k(x)$ & gate or router weight of expert $k$\\
+$V$, $Q$ & value and action value functions\\
+$P(s,a)$, $N(s,a)$ & prior and visit count in tree search\\
+$\gamma$ & discount factor; aspect ratio $p/n$ in Chapter~\ref{ch:doubledescent}\\
+$\mathrm{KL}(q\,\|\,p)$ & Kullback Leibler divergence\\
+$\softmax$ & normalized exponential map\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Vectors are columns, $X$ denotes an $n\times p$ design matrix, and $\|\cdot\|$ is the Euclidean norm unless stated otherwise. Theorems, propositions, lemmas, corollaries, definitions, examples and remarks share one counter within each chapter. A few symbols take a local meaning, defined where they are used and valid only there: for example $\kappa$ is a condition number in Chapter~\ref{ch:proximal} and a centered count, the coefficient of the mixing variable in a variance mean mixture, in Chapters~\ref{ch:augmentation} and~\ref{ch:fastcompute}, and $\lambda_j$ is a precision weight of the penalty in Chapter~\ref{ch:fastcompute} rather than a shrinkage scale.

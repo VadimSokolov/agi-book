@@ -1,0 +1,16 @@
+\section{Depth as iteration}
+
+The gap between one gradient step and the Bayes predictor in Figure~\ref{fig:icl} is closed by depth. The construction is that of \citet{vonoswald2023}, who showed that one linear attention layer implements one gradient step and that the construction can be stacked over several layers.
+
+\begin{proposition}\label{prop:depth}
+Let a linear attention layer with keys $x_s$, values equal to the current residuals $y_s-x_s^\top\beta_l$ and query $x$ add $\eta\,x^\top\sum_sx_s(y_s-x_s^\top\beta_l)$ to the running prediction $x^\top\beta_l$, and apply the same update, with query $x_s$, to the running prediction at every context position, so that the next layer receives the residuals $y_s-x_s^\top\beta_{l+1}$. Then $m$ stacked layers, starting from zero running predictions, compute $x^\top\beta_m$, where $\beta_m$ is the result of $m$ steps of gradient descent with step size $\eta$ on $\tfrac12\sum_s(y_s-x_s^\top\beta)^2$ from $\beta_0=0$. Let $X$ be the matrix with rows $x_s^\top$. If $0<\eta<2/\lambda_{\max}(X^\top X)$ and $X^\top X$ is invertible, $\beta_m$ converges geometrically to the least squares estimate as $m\to\infty$.
+\end{proposition}
+
+\begin{proof}
+The update is $\beta_{l+1}=\beta_l+\eta X^\top(y-X\beta_l)$. Subtracting the least squares solution $\hat\beta$, which satisfies $X^\top(y-X\hat\beta)=0$, gives $\beta_{l+1}-\hat\beta=(I-\eta X^\top X)(\beta_l-\hat\beta)$. The eigenvalues of $I-\eta X^\top X$ lie in $(-1,1)$ under the stated condition, so the error contracts at rate $\max_j|1-\eta\lambda_j|$, where $\lambda_j$ are the eigenvalues of $X^\top X$.
+\end{proof}
+
+Each layer therefore applies one more term of the Neumann series for $(X^\top X)^{-1}$: depth is how a transformer inverts a covariance matrix. Figure~\ref{fig:depth} shows the query error of the stacked construction on the five dimensional regression tasks, with a context of 40 examples and, for each task, the step size $\eta=1/\lambda_{\max}(X^\top X)$. One layer has error 0.97. Ten layers reach 0.011, level with the Bayes ridge predictor at 0.011, and forty layers stay there at 0.012. Early stopping of the iteration acts as a ridge penalty, as in Chapter~\ref{ch:dlbayes}, which is why a finite stack can match the Bayes rule rather than the noisier least squares solution. At this noise level and context length the gain from early stopping is small, and it is more visible at higher noise or shorter context.
+
+\fig{ch18_depth}{Mean squared error for predicting the noiseless query response of stacked linear attention layers on in context linear regression with 40 examples, against the Bayes ridge predictor.}{fig:depth}
+

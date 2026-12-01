@@ -1,0 +1,55 @@
+\chapter{AI for Science}\label{ch:science}
+
+\section{Discovering laws from data}
+
+The aspiration of AI for science is to find, from measurements, the equations that generated them. Kepler found his first two laws by fitting curves to Tycho Brahe's observations of Mars; a modern AI system should be able to do the same for systems we do not yet understand. Two approaches dominate. Symbolic regression searches a space of expressions for one that fits. Sparse library regression\index{sparse library regression}, introduced as SINDy by \citet{brunton2016}, writes the time derivative of the state as a sparse linear combination of candidate functions and lets a sparsity penalty choose the terms. The second approach is a direct application of the regularization ideas of Chapter~\ref{ch:regularization}.
+
+\section{Rediscovering the Lorenz system}
+
+The Lorenz\index{Lorenz} equations
+\begin{equation}
+\dot x = \sigma(y-x), \qquad \dot y = x(\rho - z) - y, \qquad \dot z = xy-\beta z,
+\end{equation}
+with $\sigma=10$, $\rho=28$, $\beta=8/3$, produce the chaotic attractor of Figure~\ref{fig:lorenz}. We simulate a noise free trajectory of 6000 samples on $[0,30]$, estimate derivatives by finite differences, and regress each derivative on a library of ten candidate terms: a constant, $x$, $y$, $z$, and the six quadratic monomials. Sequentially thresholded least squares with threshold 0.1, which alternates least squares fits with setting small coefficients to zero (a hard thresholding\index{hard thresholding} proximal step, Chapter~\ref{ch:proximal}), returns the coefficients in Figure~\ref{fig:coefs}: $\dot x = -9.99x+9.99y$, $\dot y = 27.95x - 0.99y - 1.00xz$, $\dot z = -2.67z+1.00xy$. Every true term is found, no false term survives, and the coefficients are within one percent of the truth. Figure~\ref{fig:sindy} integrates the discovered system from the same initial condition: it tracks the true trajectory for many oscillations before chaos amplifies the tiny coefficient errors and the two diverge, as they must for any approximation of a chaotic system.
+
+\figw{ch28_lorenz}{The Lorenz attractor.}{fig:lorenz}{0.8}
+
+\fig{ch28_coefs}{Coefficients recovered by sparse library regression. Only the true terms of the Lorenz equations are nonzero. Color shows the absolute value of each coefficient and the printed numbers show its signed value.}{fig:coefs}
+
+\fig{ch28_sindy}{The first coordinate of the true Lorenz system and of the discovered model, integrated from the same initial condition.}{fig:sindy}
+
+From a Bayesian viewpoint, sparse library regression\index{sparse library regression} is variable selection with a spike and slab\index{spike and slab} or horseshoe\index{horseshoe} prior over candidate terms. A spike and slab version reports posterior inclusion probabilities for each term, a horseshoe version reports shrinkage factors, and both give credible intervals for coefficients, which tells the scientist how confident to be in the discovered law. A Bayesian version may also handle noisy derivatives better than thresholding, which Exercise 1 invites the reader to test.
+
+\section{Validating a known law}
+
+Discovery is one task; validation is another. Is a proposed law consistent with data, and where does it fail? Figure~\ref{fig:pendulum} shows the period of a pendulum as a function of release angle. The small angle law $T=2\pi\sqrt{L/g}$ is accurate for small angles and fails increasingly as the angle grows. The exact period involves the complete elliptic integral of the first kind, $T=4\sqrt{L/g}\,K(\sin^2(\theta_0/2))$ with $K(m)=\int_0^{\pi/2}(1-m\sin^2\phi)^{-1/2}\,d\phi$. Simulated measurements with noise make the departure visible: the residuals from the small angle law grow with release angle relative to the measurement noise. An AI system that only fits the data would not tell us that the departure is systematic; one that compares the data with the law, with uncertainty, does.
+
+\fig{ch28_pendulum}{Pendulum period against release angle: exact, small angle law, and noisy measurements.}{fig:pendulum}
+
+In \citet{nps2025physics} we used generative AI to validate the Stefan Boltzmann law, which links a star's luminosity to its radius and temperature\index{temperature}, on stars from the Gaia DR3 catalogue. Framing the law as a causal question, what would this star's luminosity be at a different temperature, a deep generative model simulates counterfactual luminosities for each star and estimates how the temperature effect varies with stellar radius and magnitude. The estimated heterogeneity was consistent with theoretical predictions, and the same framework can be applied to other physical laws with systematic gaps between theory and observation.
+
+\section{Hilbert's sixth problem and the role of probability}
+
+Hilbert's sixth problem asked for an axiomatic treatment of the physical sciences in which mathematics plays an important part, naming the theory of probabilities and mechanics first. Much of modern AI for science can be seen as a computational answer: physical laws are represented as constraints or priors, observations update them, and generative models produce samples of possible worlds consistent with both. Our companion book on Hilbert's sixth problem \citep{ps2026hilbert} develops this view for statistical mechanics and fluid dynamics; here we note only that the Bayesian machinery of this book (priors, posteriors and generative computation) is a natural language for scientific discovery under uncertainty.
+
+\subsection*{Toward AGI}
+
+In science, verification can be slow and costly, since the check is a physical experiment. The methods of this chapter are the first steps, and Chapter~\ref{ch:age} follows them into engineering.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Sparse library regression rediscovers governing equations from data.
+\item Variable selection priors give uncertainty about discovered laws.
+\item Validating a law is different from fitting data, and needs uncertainty.
+\item Generative AI can frame physical laws as causal questions.
+\end{itemize}
+
+\section*{Notes and further reading}
+Sparse identification of dynamics is \citet{brunton2016}; our physics validation work is \citet{nps2025physics}.
+
+\begin{exercises}
+\item Repeat the Lorenz experiment with measurement noise added to the trajectory. At what noise level does thresholded regression begin to select false terms? Does smoothing the trajectory before differentiation help?
+\item Replace hard thresholding with a spike and slab prior and compute posterior inclusion probabilities for the ten candidate terms. Repeat with a horseshoe prior and compare its posterior shrinkage factors.
+\item Derive the exact pendulum period in terms of the complete elliptic integral of the first kind.
+\item Simulate the double pendulum and apply sparse library regression with trigonometric candidate functions. What goes wrong, and why?
+\end{exercises}

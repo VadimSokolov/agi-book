@@ -1,0 +1,137 @@
+\chapter{From AI to AGI}\label{ch:agi}
+
+\section{What the G stands for}
+
+Every system described in the first chapter is good at something. A chess engine plays chess, a language model continues text, and, as one more example, a protein model folds proteins. Artificial general intelligence\index{artificial general intelligence} (AGI) is the name for a system that is good at \emph{many} things, including things it was not built for. The word that carries the weight is \emph{general}. This book is organized around a single claim about that word: generality is not a new ingredient to be added to AI. It is what Bayes and Bellman deliver when they are applied together, at scale, with a way of checking the answers. The chapters that follow develop the pieces. This chapter states the claim, makes it precise and says what remains to be done.
+
+There is no agreed definition of AGI, and we will not pretend that there is. Three definitions are in common use. The first is behavioral and goes back to \citet{turing1950}: a machine is intelligent if its conduct cannot be told from that of a person. The second is economic: AGI is a system that can do most cognitive work that people are paid to do. The third is graded. \citet{morris2024} propose levels of AGI on two axes, performance (from emerging, at the level of an unskilled person, to superhuman, above every person) and generality (from narrow to general). In their scheme AlphaZero is superhuman and narrow, and the large language models of 2023, such as ChatGPT, are general and emerging. The scheme is useful because it separates two questions that are often run together: how well, and across how much.
+
+The fourth definition is mathematical, and it is the one we shall use.
+
+\section{Universal intelligence}
+
+\citet{legg2007} define the intelligence of an agent as its expected performance averaged over all environments. Let an environment $\mu$ be a computable probability distribution that generates the next observation and a reward in $[0,1]$ given the past actions, observations and rewards and the current action. Let $V^\pi_\mu$ be the expected total reward, discounted by a factor $0<\gamma<1$, that a policy $\pi$ earns in $\mu$ (the original definition sums undiscounted rewards whose total is at most one). The universal intelligence\index{universal intelligence} of $\pi$ is
+\begin{equation}\label{eq:upsilon}
+\Upsilon(\pi)=\sum_{\mu}w_\mu V^\pi_\mu,\qquad w_\mu=2^{-K(\mu)},
+\end{equation}
+where $K(\mu)$ is the length of the shortest program that computes $\mu$ on a fixed universal prefix machine. Simple environments receive large weight and complicated ones small weight, which is Occam's razor in the form given to it by \citet{solomonoff1964}.
+
+Three features of (\ref{eq:upsilon}) deserve notice. It is a weighted average, so a specialist that earns the maximum in one environment and nothing elsewhere scores poorly. It is a decision theoretic quantity: intelligence is measured by reward earned and not by tests passed. And the weights $w_\mu$, which sum to at most one by Kraft's inequality, are after normalization a prior distribution over environments. Definition (\ref{eq:upsilon}) is therefore a Bayes risk, with the sign reversed, and the agent that maximizes it is a Bayes rule.
+
+\begin{proposition}[The most intelligent agent is the Bayes agent]\label{prop:agibayes}
+Let $W=\sum_\mu w_\mu$ and let $\xi=\sum_\mu (w_\mu/W)\mu$ be the mixture environment. Then $\Upsilon(\pi)=W\,V^\pi_\xi$, and a policy maximizes universal intelligence if and only if it is optimal in the single environment $\xi$. After a history $h$ it replaces the weights by their posterior, $w_\mu(h)=(w_\mu/W)\,\mu(h)/\xi(h)$ by Bayes rule, and chooses the action that maximizes expected future reward under the updated mixture.
+\end{proposition}
+
+\begin{proof}
+Expected reward is linear in the law of the environment, so $\sum_\mu w_\mu V^\pi_\mu=W\,V^\pi_{\sum_\mu (w_\mu/W)\mu}=W\,V^\pi_\xi$, and $W>0$ does not depend on $\pi$. The predictive distribution of the next observation and reward under $\xi$, given a history $h$ and an action $a$, is $\sum_\mu w_\mu(h)\,\mu(\cdot\mid h,a)$ with $w_\mu(h)\propto w_\mu\,\mu(h)$, which is Bayes rule; here $\mu(h)$ is the probability that $\mu$ assigns to the observations and rewards in $h$ given the actions taken. Optimality in $\xi$ is then a finite horizon dynamic program, or its discounted limit (rewards lie in $[0,1]$, so everything after step $H$ contributes at most $\gamma^H/(1-\gamma)$ and the finite horizon values converge), in which the state is the history and the transition law is this predictive distribution.
+\end{proof}
+
+The optimal agent of Proposition~\ref{prop:agibayes} is a version of the AIXI\index{AIXI} model of \citet{hutter2005}, over the class of computable environments defined above. It has two parts and only two. The first is a Bayesian mixture over models of the world, which is the subject of Chapter~\ref{ch:bayes}. The second is a Bellman recursion that plans against the mixture, which is the subject of Chapters~\ref{ch:dp} and~\ref{ch:rl}. In one line,
+\begin{equation}\label{eq:agiline}
+\text{AGI}\;=\;\text{Bayes}\;+\;\text{Bellman}.
+\end{equation}
+AIXI cannot be computed, since the weights $2^{-K(\mu)}$ are not computable and the sum runs over programs that need not halt. It is also not canonical: the weights depend on the universal machine that defines $K$, and \citet{leike2015} show that unlucky choices of the machine make the agent misbehave and that every policy is Pareto optimal in the class of all computable environments, so optimality statements about AIXI are relative to the machine. Equation (\ref{eq:agiline}) is not a recipe. It is a specification, and the practical history of AI can be read as a sequence of computable approximations to its two halves. Deep networks approximate the mixture: a transformer trained on a large corpus can be read as an amortized posterior predictive distribution (Chapter~\ref{ch:tabpfn}). Monte Carlo tree search and reinforcement learning approximate the planning (Chapters~\ref{ch:alphazero} and~\ref{ch:rl}).
+
+\section{Why a mixture learns quickly}
+
+The reason a mixture agent can be general without being slow is a bound that is as old as Bayesian statistics.
+
+\begin{proposition}[Mixtures lose at most the log of the prior]\label{prop:agiregret}
+Let $\xi=\sum_\mu w_\mu\mu$ with weights $w_\mu\ge0$ summing to one, and let $\mu^\star$ be the true environment, with $w_{\mu^\star}>0$. For every sequence of observations $x_{1:n}$,
+\begin{equation}\label{eq:agiregret}
+-\log\xi(x_{1:n})\;\le\;-\log\mu^\star(x_{1:n})+\log\frac{1}{w_{\mu^\star}},
+\end{equation}
+and consequently the expected cumulative Kullback Leibler divergence between the predictions of $\mu^\star$ and those of $\xi$ is at most $\log(1/w_{\mu^\star})$, whatever $n$.
+\end{proposition}
+
+\begin{proof}
+Since every term of the mixture is nonnegative, $\xi(x_{1:n})\ge w_{\mu^\star}\mu^\star(x_{1:n})$. Take logarithms to obtain (\ref{eq:agiregret}). Taking expectations under $\mu^\star$ and using the chain rule, $\E\log\{\mu^\star(x_{1:n})/\xi(x_{1:n})\}=\sum_{t\le n}\E\,\mathrm{KL}\big(\mu^\star(\cdot\mid x_{<t})\,\|\,\xi(\cdot\mid x_{<t})\big)$, and the left side is at most $\log(1/w_{\mu^\star})$.
+\end{proof}
+
+The total expected prediction error over an infinite future, measured by Kullback Leibler divergence, is bounded by a constant, the number of bits needed to name the truth under the prior times $\log 2$. With the universal prior, normalized to sum to one, that constant is at most $K(\mu^\star)\log 2$: the agent pays once for the complexity of the world and then predicts as well as if it had known the world from the start. This is Solomonoff's theorem, and it is the theoretical content of the remark that large models become general by compressing their training data.
+
+Figure~\ref{fig:agimix} shows the effect in the smallest setting that has it. There are six environments, each a three armed Bernoulli bandit. A specialist is a policy that always plays the arm that is best in one of them. The mixture agent starts with equal weights, updates them by Bayes rule after every pull, and acts by sampling an environment from its posterior and playing that environment's best arm. Over 200 pulls the specialist built for the first environment earns $0.80$ per step there and $0.40$ on average across the six. The mixture agent earns $0.68$ on average against a best possible $0.70$. It is nearly optimal everywhere because it spends a few pulls finding out where it is.
+
+\figw{chagi_mixture}{Six bandit environments. A specialist is optimal in the two environments that share its best arm and worse elsewhere. A Bayes mixture agent that learns which environment it is in is close to the best possible in all six. The average specialist bar is the mean over all six specialists.}{fig:agimix}{0.9}
+
+\section{A computable agent: posterior sampling}
+
+AIXI cannot be run, but its recipe can be followed on a small scale, and doing so shows what each half contributes. Restrict the environments to Markov decision processes with a known, finite set of states and actions and known rewards. Put a Dirichlet prior on each row of the transition matrix. The posterior is then again Dirichlet, updated by counting. Planning in the full mixture is still expensive, because the belief changes with every observation, so we use the approximation of \citet{strens2000}: at the start of each episode draw \emph{one} environment from the posterior, solve it exactly by backward induction, and follow its optimal policy until the episode ends. This is posterior sampling for reinforcement learning\index{posterior sampling}, the extension to sequential problems of the Thompson sampling of Chapter~\ref{ch:dp}. \citet{osband2013} bound its Bayesian expected regret over $T$ steps by a quantity of order $\sqrt T$ up to logarithmic factors, with constants polynomial in the numbers of states and actions and in the horizon.
+
+The test is a variant of the RiverSwim problem of \citet{strehl2008}, which is built to defeat agents that explore at random. Six states lie in a row. The agent starts at the left. Swimming left always succeeds and earns a reward of $0.005$ at the leftmost state. Swimming right is against the current: from an interior state it advances with probability $0.35$, stays with probability $0.6$ and slips back with probability $0.05$. At the left bank swimming right advances with probability $0.6$ and otherwise stays; at the right bank it stays with probability $0.6$ and otherwise slips back. Only at the far right does swimming right earn a reward of one. Episodes last 20 steps, and the optimal policy, found by backward induction, swims right except near the left bank late in an episode and earns $3.40$ per episode.
+
+\figw{chagi_psrl}{Cumulative regret on RiverSwim over 400 episodes, averaged over 40 runs. Posterior sampling explores deliberately and then pays little. Q learning with random exploration almost never reaches the far bank; its two curves nearly coincide.}{fig:agipsrl}{0.85}
+
+Figure~\ref{fig:agipsrl} compares posterior sampling with Q learning that explores by taking a random action a fraction $\epsilon$ of the time. After 400 episodes the cumulative regret of posterior sampling is 59, and over its last 50 episodes it earns $3.33$ per episode, about two percent below optimal. Q learning accumulates a regret of about 1325 for both $\epsilon=0.1$ and $\epsilon=0.3$, and earns less than $0.1$ per episode at the end: it has settled for the small reward on the near bank. To reach the far bank by chance it would need a long run of rightward moves, each of which looks worse than turning back, and random dithering almost never produces one. The posterior sampler gets there because it knows the reward on the far bank (the Q learners must discover it) and some of the worlds it draws from its posterior make that bank easy to reach; when it draws one it commits to the whole journey. Uncertainty in the model becomes persistence in the plan. That is (\ref{eq:agiline}) at work: Bayes says what might be true, and Bellman says what to do if it is.
+
+\section{The four ingredients}
+
+Reading (\ref{eq:agiline}) as an engineering program gives four ingredients, and the parts of this book develop each of them.
+
+\emph{A model of the world.} The agent needs a family of models rich enough to contain a good description of its environment and a prior that favors simple ones. Parts I and IV are about this: Kolmogorov's representation of functions, deep networks as hierarchical models, shrinkage priors, Gaussian processes, transformers as kernel smoothers, mixtures of experts and prior fitted networks.
+
+\emph{A way to learn.} The posterior over models has to be computed, or approximated, from very large amounts of data. Parts II and III are about this: proximal algorithms, data augmentation, scale mixture EM, stochastic gradients, variational inference, particle learning, and generative Bayesian computation, which replaces posterior sampling by a learned map.
+
+\emph{A way to plan.} Given beliefs, the agent has to choose actions whose consequences unfold over many steps. Part V is about this: dynamic programming, the Bellman equation, Q learning, policy gradients, Monte Carlo tree search, AlphaZero and self play.
+
+\emph{A way to check.} The reward in (\ref{eq:upsilon}) is supplied by the environment and is assumed to be correct. Outside games it rarely is. Somebody or something has to say whether an answer was right. That may be the rules of a game, a human rater, a proof checker, a test suite, a simulator or a physical experiment. Chapter~\ref{ch:rlhf} treats rewards learned from human preferences, Chapter~\ref{ch:verify} treats verification by machines and by people, Chapter~\ref{ch:rsi} treats systems that improve themselves, and Chapter~\ref{ch:age} treats the case where the check is a physical test.
+
+Table~\ref{tab:agimap} summarizes the correspondence.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{The ingredients of a general agent and where this book develops them.}\label{tab:agimap}
+\begin{tabular}{@{}p{2.1cm}>{\raggedright}p{4.1cm}>{\raggedright\arraybackslash}p{3.6cm}@{}}
+\toprule
+Ingredient & In AIXI & In this book\\
+\midrule
+World model & Mixture over all programs & Parts I and IV\\
+Learning & Bayes rule on the mixture weights & Parts II and III\\
+Planning & Expectimax over all futures & Part V\\
+Checking & Reward supplied by the environment & Chapters~\ref{ch:rlhf}, \ref{ch:verify}, \ref{ch:rsi} and \ref{ch:age}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{AlphaZero as the template}
+
+The one place where all four ingredients have been assembled at superhuman strength is games with exact rules, such as chess, Go and poker. AlphaZero (Chapter~\ref{ch:alphazero}) has a world model, which is the rules of chess. It has a learned prior over moves and a learned value function, both carried by a deep network. It plans with Monte Carlo tree search, which is approximate planning that backs up sampled or estimated leaf values. And it has a perfect verifier: at the end of each game the rules say who won, at no cost and with no error.
+
+It is worth asking which of these would be hardest to supply outside a game. The network can be made larger, and has been. Search can be run on any model that can be stepped forward. The world model can be learned, as in MuZero \citep{schrittwieser2020}. What does not come for free is the verifier. In a board game the outcome is certain, immediate and costless. In mathematics a proof assistant supplies an outcome that is certain but demands that the problem be stated formally. In programming a test suite supplies an outcome that is cheap but incomplete. In engineering a wind tunnel supplies an outcome that is reliable but slow and expensive. In writing, advice and judgment, only people can supply it, and people are noisy, costly and open to persuasion.
+
+This gives a rule of thumb that we shall test repeatedly. \emph{Capability advances fastest where verification is cheapest.} It explains why games fell first, why mathematics and code followed, and why progress is harder in the physical sciences and engineering, where checks are slow and costly. It also says where the open problems lie.
+
+\section{What is missing}
+
+Between AlphaZero and a general agent stand four gaps, each of which can be stated in the language of (\ref{eq:upsilon}).
+
+\emph{The prior.} The universal prior is not computable, and the priors actually used are implicit in architectures and training corpora. What prior does a transformer trained on text encode, and how far is the world from its support? Proposition~\ref{prop:agiregret} is silent when $w_{\mu^\star}=0$.
+
+\emph{The horizon.} The cost of planning grows exponentially with depth. Learned value functions cut the tree, but their errors compound, and long tasks need many steps to go right in a row. If each step succeeds independently with probability $p$, a task of $n$ steps succeeds with probability $p^n$, and $0.99^{100}\approx0.37$.
+
+\emph{The reward.} Outside games the reward must be specified, learned or verified, and an agent that optimizes a flawed reward is apt to find the flaw. This is the subject of Chapter~\ref{ch:verify}.
+
+\emph{The cost of experience.} AlphaZero played millions of games because games are free. A general agent acting in the world pays for every trial. The value of information, experimental design and Bayesian optimization (Chapter~\ref{ch:bo}) then stop being refinements and become the core of the method.
+
+We make no forecast of when, or whether, these gaps will close. The purpose of this book is narrower and, we hope, more durable: to set out the mathematics that any general agent must use, to show how much of it is classical statistics and decision theory, and to mark clearly the places where theorems run out.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Generality can be defined as expected reward averaged over environments under a prior that favors simple ones.
+\item The agent that maximizes this average is a Bayes mixture over world models combined with a Bellman recursion for planning.
+\item Sampling one world from the posterior and planning in it is a computable version of this agent, and it explores far better than random dithering.
+\item A mixture predicts almost as well as the truth, with total log loss regret bounded by the log of the inverse prior weight.
+\item A general agent needs a world model, a way to learn, a way to plan and a way to check; the parts of this book develop all four.
+\item Capability advances fastest where verification is cheapest: games, then mathematics and code, then the physical world.
+\end{itemize}
+
+\section*{Notes and further reading}
+Universal intelligence is from \citet{legg2007} and AIXI from \citet{hutter2005}, building on the theory of inductive inference of \citet{solomonoff1964}. The levels of AGI are from \citet{morris2024}. The imitation game is from \citet{turing1950}. MuZero, which learns a latent model of the game for planning, is from \citet{schrittwieser2020}. Posterior sampling for reinforcement learning is from \citet{strens2000}, with regret bounds in \citet{osband2013}; RiverSwim is from \citet{strehl2008}. The figures are produced by \texttt{part12.py} and \texttt{part13.py}.
+
+\begin{exercises}
+\item Show that if two policies differ only on histories that have probability zero when either policy interacts with $\xi$, then they have the same universal intelligence.
+\item In Proposition~\ref{prop:agiregret} take a mixture of two Bernoulli models with success probabilities $0.3$ and $0.7$ and equal weights. Simulate the cumulative log loss regret against the true model and compare with the bound $\log 2$.
+\item A task needs $n$ steps, each of which succeeds independently with probability $p$. How large must $p$ be for the task to succeed with probability one half when $n=10$, $100$ and $1000$? If each step can be verified without error and, on failure, retried once with an independent attempt, how does the answer change?
+\item Rerun the experiment of Figure~\ref{fig:agimix} with a prior that puts weight $0.9$ on the first environment and $0.02$ on each of the others. In which environments does the agent gain reward and in which does it lose, and how does its cumulative log loss regret against the true environment in predicting the rewards compare with the bound of Proposition~\ref{prop:agiregret}?
+\item Place AlphaZero, a chess endgame tablebase (Chapter~\ref{ch:endgame}), a prior fitted network and a language model on the two axes of \citet{morris2024}. What would have to change for each narrow system to move into the general column?
+\end{exercises}

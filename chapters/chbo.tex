@@ -1,0 +1,78 @@
+\chapter{Bayesian Optimization}\label{ch:bo}
+
+\section{Optimizing expensive functions}
+
+Some functions are expensive to evaluate: the validation accuracy of a deep network as a function of its hyperparameters, the yield of a chemical process as a function of temperature\index{temperature} and pressure, the strength of an engine as a function of its search parameters. Each evaluation may cost hours of computation or a physical experiment. Gradients are usually unavailable, and grid or random search waste evaluations. Bayesian optimization\index{Bayesian optimization} treats the unknown objective as a random function, maintains a posterior over it, and uses the posterior to choose each evaluation where it is most valuable for locating the optimum.
+
+\section{The loop}
+
+\begin{algo}{Bayesian optimization}{alg:bo}
+\item Place a prior on the objective $f$, usually a Gaussian process (Chapter~\ref{ch:gp}).
+\item Evaluate $f$ at $n$ initial points $x_1,\dots,x_n$.
+\item Compute the posterior of $f$ given all evaluations so far.
+\item Choose the next point $x_{n+1}$ by maximizing an acquisition function $\alpha(x)$ that depends on the posterior.
+\item Evaluate $y_{n+1}=f(x_{n+1})$, add it to the data, increase $n$ by one, and return to step 3 until the evaluation budget is spent.
+\item Return the evaluated point with the best observed value.
+\end{algo}
+
+The acquisition function encodes the tradeoff between exploitation (evaluating where the posterior mean is high) and exploration (evaluating where the posterior is uncertain). Common choices such as expected improvement and the upper confidence bound are cheap to evaluate and optimize, because they depend only on the posterior mean and variance at $x$, so the expensive work is concentrated in a small number of carefully chosen evaluations of $f$.
+
+\section{Acquisition functions}
+
+Let $f^+=\max_{i\le n}y_i$ be the best value found so far and let $\mu_n(x)$ and $\sigma_n(x)$ be the posterior mean and standard deviation under a Gaussian process posterior.
+
+\emph{Expected improvement} is the expected amount by which a new evaluation would beat the incumbent:
+\begin{equation}
+\begin{split}
+\text{EI}(x) &= \E\big[(f(x)-f^+)_+\big]\\
+&= (\mu_n(x)-f^+)\,\Phi(z) + \sigma_n(x)\,\phi(z),
+\end{split}
+\end{equation}
+where $z=(\mu_n(x)-f^+)/\sigma_n(x)$, $\Phi$ and $\phi$ are the standard normal distribution and density functions, and $\sigma_n(x)>0$; at $\sigma_n(x)=0$, $\text{EI}(x)=(\mu_n(x)-f^+)_+$. It is the expected utility\index{expected utility} of an evaluation under the utility $(f(x)-f^+)_+$, so expected improvement\index{expected improvement} is a direct application of the myopic Bayes action\index{Bayes action} \eqref{eq:bayesaction} to the choice of experiment.
+
+\emph{Upper confidence bound} (UCB) uses $\mu_n(x)+\kappa\,\sigma_n(x)$, the same optimism in the face of uncertainty that drives UCB for bandits (Chapter~\ref{ch:go}). With an appropriate schedule for $\kappa$ it has sublinear cumulative regret guarantees.
+
+\emph{Thompson sampling} draws a function from the posterior and evaluates at its maximizer, exactly as for bandits.
+
+\emph{Entropy search} and its relatives choose the point whose evaluation is expected to most reduce the entropy of the posterior distribution of the maximizer's location, averaging over the unknown outcome. They are the most explicitly information theoretic and the most expensive to compute.
+
+\section{An example}
+
+Figure~\ref{fig:bosteps} maximizes the function $\sin3x+0.6\cos7x-0.3(x-0.6)^2$ on $[0,2]$, starting from three random evaluations. The shaded orange areas show expected improvement\index{expected improvement}. After three evaluations the posterior is vague and expected improvement is spread across the unexplored regions. After seven, the posterior has located the main peak, and expected improvement highlights both the main peak and the unexplored region near $x\approx0.17$. After eleven evaluations the maximum is pinned down. Figure~\ref{fig:boregret} compares expected improvement, upper confidence bound\index{upper confidence bound} and random search over fifteen repetitions: the Bayesian methods reach small simple regret\index{regret} (the gap between the true maximum and the best value found) with a handful of evaluations, while random search is still far away after twenty.
+
+\fig{chbo_steps}{Bayesian optimization with expected improvement (shaded) after 3, 7 and 11 evaluations. The dotted curve is the unknown objective. Expected improvement is computed on a 400 point search grid from a Gaussian process with a squared exponential kernel of length scale $0.2$ and a diagonal variance term $0.001$.}{fig:bosteps}
+
+\fig{chbo_regret}{Simple regret against the number of evaluations after two random initial points, averaged over 15 repetitions. Regret is measured against the maximum over a 400 point grid.}{fig:boregret}
+
+\section{Applications in AI}
+
+Bayesian optimization\index{Bayesian optimization} is a common tool for tuning hyperparameters of machine learning models when each training run is expensive: learning rates\index{learning rate}, regularization strengths, architecture choices. It is used to tune the parameters of chess engines, where an evaluation is a match of many games and the objective is noisy. It drives self driving laboratories in chemistry and materials science, where each evaluation is a physical experiment. And it is a component of AutoML systems that search over pipelines of preprocessing and models.
+
+Particle learning\index{particle learning} (Chapter~\ref{ch:particle}) makes Bayesian optimization\index{Bayesian optimization} sequential in a fully Bayesian way. As described there for \citet{gramacy2011}, the surrogate's length scales\index{length scale} and noise level are learned as the search proceeds rather than fixed or reestimated from scratch, and the acquisition function is averaged over the particles.
+
+\section{Limits and extensions}
+
+As a rule of thumb, Bayesian optimization\index{Bayesian optimization} with a global Gaussian process\index{Gaussian process} surrogate works best in up to about twenty dimensions with smooth objectives. In higher dimensions the posterior is too vague for the acquisition function to be informative, unless the objective has low dimensional structure that can be learned, for example an additive decomposition or a random embedding into a low dimensional subspace; local search regions \citep{eriksson2019} are another way to extend the reach of Gaussian process surrogates. For noisy objectives the incumbent $f^+$ is usually replaced by a posterior estimate. For parallel evaluation, batch acquisition functions choose several points at once while accounting for the information each will provide. And for objectives that are cheap to approximate at low fidelity, such as training a network for a few epochs, multi fidelity methods combine cheap and expensive evaluations in one model.
+
+\subsection*{Toward AGI}
+
+Outside games experience is expensive, and the fourth gap of Chapter~\ref{ch:agi} is the cost of each trial. Bayesian optimization is the decision theory of that cost: it tells the agent which experiment is worth running. For the artificial general engineer of Chapter~\ref{ch:age} it is the core of the method.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Bayesian optimization models an expensive objective with a Gaussian process.
+\item Acquisition functions trade exploration and exploitation; expected improvement is a Bayes action.
+\item A handful of well chosen evaluations beats many random ones.
+\item Particle learning makes the surrogate's hyperparameters sequentially learned.
+\end{itemize}
+
+\section*{Notes and further reading}
+Expected improvement goes back to the global optimization literature of the 1970s and was popularized by \citet{jones1998}. Upper confidence bounds connect to the bandit literature \citep{auer2002}, and the cumulative regret bound for the Gaussian process version is due to \citet{srinivas2010}. Sequential design with particle learning is in \citet{gramacy2011}.
+
+\begin{exercises}
+\item Derive the closed form of expected improvement under a Gaussian posterior.
+\item Show that expected improvement is increasing in both $\mu_n(x)$ and $\sigma_n(x)$, and interpret this as a balance between exploitation and exploration.
+\item Implement Thompson sampling for the example of Figure~\ref{fig:bosteps} by drawing posterior functions on a grid, and add it to Figure~\ref{fig:boregret}.
+\item Use Bayesian optimization to tune the ridge penalty and the number of random features in the double descent experiment of Chapter~\ref{ch:doubledescent}.
+\item Propose an acquisition function for maximizing the probability of winning a chess match, where each evaluation is a game with outcome win, draw or loss.
+\end{exercises}

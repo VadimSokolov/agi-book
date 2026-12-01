@@ -1,0 +1,78 @@
+\chapter{Optimization by Simulation}\label{ch:optsim}
+
+\section{Samplers are optimizers}
+
+Let $H(x)$ be a function we wish to maximize over a set $\mathcal{X}$. Define the Boltzmann distribution\index{Boltzmann distribution} at inverse temperature\index{temperature} $\lambda$,
+\begin{equation}\label{eq:boltz}
+\pi_\lambda(x) = \frac{e^{\lambda H(x)}}{Z(\lambda)}, \qquad Z(\lambda) = \int_{\mathcal{X}} e^{\lambda H(x)}\,dx.
+\end{equation}
+As $\lambda\to\infty$, $\pi_\lambda$ concentrates on the set of global maximizers of $H$. \citet{pincus1968} used this observation to give a closed form for the solution of an optimization problem: if $H$ is continuous on a compact set $\mathcal{X}$ that is the closure of its interior and the maximizer $x^\star$ is unique, then
+\begin{equation}
+x^\star = \lim_{\lambda\to\infty} \frac{\int x\,e^{\lambda H(x)}\,dx}{\int e^{\lambda H(x)}\,dx}.
+\end{equation}
+The maximizer is the limit of the mean under the Boltzmann distribution. Figure~\ref{fig:boltzmann} illustrates the collapse on a multimodal function: at $\lambda=1$ the distribution is spread over all local maxima, at $\lambda=64$ it is a spike at the global maximum.
+
+\fig{ch09_boltzmann}{Boltzmann distributions $\pi_\lambda\propto e^{\lambda H}$ for a multimodal objective, each curve rescaled to maximum value $1$. As $\lambda$ increases the mass concentrates at the global maximum.}{fig:boltzmann}
+
+This principle turns any MCMC algorithm into a global optimizer, provided it mixes well enough at each temperature: sample from $\pi_\lambda$ for increasing $\lambda$. It also explains why sampling is often a better way to optimize than gradient ascent. A sampler explores, it can cross barriers between local optima with positive probability, and its output at moderate $\lambda$ quantifies how sharply the optimum is determined.
+
+\section{Simulated annealing}
+
+\citet{kirkpatrick1983} introduced simulated annealing: run a Metropolis chain targeting $\pi_{\lambda_t}$ with $\lambda_t$ increasing slowly. With a symmetric proposal, a move that decreases the energy $-H$ is always accepted; one that increases it by $\Delta$ is accepted with probability $e^{-\lambda_t\Delta}$. For a finite state space, \citet{geman1984} for the Gibbs sampler and \citet{hajek1988} for this Metropolis rule, with a proposal that connects all states, proved that a logarithmic schedule $\lambda_t = c\log t$ with $c$ small enough guarantees convergence in probability to the set of global optima, at the price of being impractically slow; geometric schedules work well in practice. Figure~\ref{fig:annealing} shows a geometric schedule finding the basin of the global minimum of the Rastrigin function, which has a regular lattice of local minima that traps gradient descent from most starting points.
+
+\figw{ch09_annealing}{Simulated annealing on the Rastrigin function. The path (white) wanders between basins at high temperature and settles in the basin of the global minimum as the temperature falls; the star marks the final state.}{fig:annealing}{0.82}
+
+\section{Slice sampling and optimization}
+
+Slice sampling\index{slice sampling} \citep{neal2003} draws from a density $f$ by introducing an auxiliary height $u$: sample $u\mid x\sim U(0,f(x))$, then $x\mid u$ uniformly from the slice $\{x:f(x)>u\}$. The stepping out and shrinkage procedure brackets the slice without knowing it in advance. Figure~\ref{fig:slice} shows the sampler on a bimodal mixture; it moves between modes with little sensitivity to its initial bracket width.
+
+\fig{ch09_slice}{Slice sampling with stepping out and shrinkage on a two component mixture.}{fig:slice}
+
+In \citet{birgepolson2012} we used slice variables for optimization. Write the unnormalized Boltzmann density as $e^{\lambda H(x)} = \int_0^\infty \mathbb{1}\{u<e^{\lambda H(x)}\}\,du$ and sample the joint distribution of $(x,u)$. As $\lambda$ grows the slices $\{x: H(x)>\lambda^{-1}\log u\}$ shrink to the maximizer. Because each slice is a superlevel set of $H$, the method needs only function evaluations and comparisons, not gradients. It is naturally suited to problems where $H$ is piecewise constant or discontinuous, such as integer programs and objectives defined by simulation. The idea connects with Higdon's use of slice variables to accelerate Gibbs samplers\index{Gibbs sampler} and with the vertical likelihood\index{vertical likelihood} methods of Chapter~\ref{ch:vertical}.
+
+\section{Maximum expected utility by MCMC}
+
+The Bayes action\index{Bayes action} \eqref{eq:bayesaction} requires both an integral (over the posterior) and an optimization (over actions). \citet{muller1999} proposed to do both by simulation. If $U(d,\theta)>0$ and the decision set is bounded (or $d$ is given a prior), define the augmented distribution
+\begin{equation}
+\pi(d,\theta) \propto U(d,\theta)\,p(\theta\mid y),
+\end{equation}
+whose marginal in $d$ is proportional to the expected utility\index{expected utility} $\bar U(d)=\int U(d,\theta)p(\theta\mid y)d\theta$. Sampling $(d,\theta)$ and looking at the mode of the $d$ marginal gives the optimal action. To sharpen the marginal, \citet{jjp2009meu} replicated the parameter $J$ times:
+\begin{equation}
+\pi_J(d,\theta_1,\dots,\theta_J) \propto \prod_{j=1}^J \big[U(d,\theta_j)\,p(\theta_j\mid y)\big],
+\end{equation}
+whose $d$ marginal is proportional to $\bar U(d)^J$. As $J$ grows this marginal concentrates at the maximizer, exactly as $\pi_\lambda$ does in \eqref{eq:boltz} with $\lambda=J$ and $H=\log\bar U$. Figure~\ref{fig:meu} shows the effect for a portfolio choice with exponential utility, computed on a grid of weights from 4000 simulated returns. Because this utility is negative, the figure plots the Boltzmann form $e^{J\bar U(d)}$ in place of $\bar U(d)^J$: at $J=64$ it is much more concentrated around the optimal weight.
+
+\fig{ch09_meu}{Maximum expected utility by simulation. The weight $e^{J\bar U(d)}$, with $\bar U$ estimated from simulated returns, concentrates on the maximizer of the estimated expected utility (vertical line) as $J$ grows.}{fig:meu}
+
+The same idea underlies MCMC maximum likelihood for latent state models \citep{jjp2007}. With the likelihood $p(y\mid\theta)=\int p(y,x\mid\theta)dx$ intractable because of the latent states $x$, replicate the states $J$ times and sample $(\theta,x_1,\dots,x_J)$ from the distribution proportional to $\prod_j p(y,x_j\mid\theta)$. The $\theta$ marginal is proportional to $p(y\mid\theta)^J$, which concentrates at the maximum likelihood estimate. The algorithm needs only the complete data likelihood, and the standard Gibbs machinery for latent states, and as a by product delivers the asymptotic covariance of the estimator from the sample covariance of the $\theta$ draws times $J$.
+
+\section{Stochastic programming}
+
+Two stage stochastic programs with recourse choose a first stage decision $d$ before an uncertain scenario $\xi$ is revealed and a recourse action afterward. The objective is an expectation over $\xi$ of a value function that is itself an optimization. In \citet{ekin2014} we applied the augmented MCMC approach to such problems: the scenarios are sampled jointly with the decision from a distribution whose decision marginal is proportional to a power of the expected value. This avoids the sample average approximation's need to fix a scenario set in advance, and it adapts the scenarios to the region of good decisions.
+
+\section{The connection to deep learning}
+
+Training a neural network is an optimization problem with a vast number of local optima, most of which generalize about equally well. Stochastic gradient descent\index{stochastic gradient descent} with a finite learning rate\index{learning rate} does not converge to a point; it samples from a stationary distribution concentrated on flat regions of low loss, at an effective temperature\index{temperature} proportional to the learning rate divided by the batch size. In the language of this chapter, near a minimum and with roughly isotropic gradient noise, SGD is approximately a sampler from $\pi_\lambda$ with $H$ equal to the negative training loss and $\lambda$ set by the learning rate schedule. Annealing the learning rate is annealing the temperature. Chapter~\ref{ch:sgd} makes this precise with Langevin\index{Langevin} dynamics.
+
+\subsection*{Toward AGI}
+
+Planning is optimization over actions, and for a general agent the objective is an expectation that can only be simulated. Turning optimization into sampling, the theme of this chapter, is what lets one piece of machinery serve both halves of AGI: the same sampler that explores a posterior can search for a best decision.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item A Boltzmann distribution at low temperature concentrates on the global optimum.
+\item Simulated annealing, slice sampling and augmented MCMC turn samplers into optimizers.
+\item Powering expected utility by replicating parameters finds Bayes decisions by simulation.
+\item SGD with a finite learning rate is itself a sampler at an effective temperature.
+\end{itemize}
+
+\section*{Notes and further reading}
+Pincus's closed form \citep{pincus1968} is the starting point. Simulated annealing is due to \citet{kirkpatrick1983} with convergence theory in \citet{geman1984}. Slice sampling is in \citet{neal2003} and its optimization use in \citet{birgepolson2012}. Simulation based design is in \citet{muller1999}, MEU by MCMC in \citet{jjp2009meu}, MCMC maximum likelihood in \citet{jjp2007}, and stochastic programs in \citet{ekin2014}.
+
+\begin{exercises}
+\item Prove that $\pi_\lambda$ converges weakly to a point mass at the unique maximizer of a continuous $H$ on a compact set $\mathcal{X}\subset\R^d$ that is the closure of its interior.
+\item Implement simulated annealing for the traveling salesman problem on 100 cities drawn uniformly on the unit square, with Euclidean tour length as the energy and a proposal that replaces two edges of the tour (an exchange move). Compare geometric and logarithmic cooling.
+\item In the augmented MEU scheme, show that the $d$ marginal of $\pi_J$ is proportional to $\bar U(d)^J$. What happens if $U$ can be negative, and how can it be fixed?
+\item Derive the Gibbs steps for MCMC maximum likelihood in the stochastic volatility model $y_t=e^{h_t/2}\epsilon_t$, $h_t=\mu+\phi(h_{t-1}-\mu)+\sigma\eta_t$, with $\epsilon_t,\eta_t$ independent standard normal, using $J$ replicated volatility paths. Which conditionals are not of standard form?
+\item Show that slice sampling leaves the target invariant, and explain why the stepping out procedure does not require knowing the normalizing constant.
+\end{exercises}

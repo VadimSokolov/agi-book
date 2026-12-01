@@ -1,0 +1,8 @@
+\section{How many coordinates?}
+
+Kolmogorov's theorem needs $2d+1$ coordinates with a fractal inner function. With a smooth inner function the number must grow, and the rate at which the error falls as coordinates are added is the practical measure of the cost of smoothness. Figure~\ref{fig:kgamQ} reports the test error as a function of the number of embedding coordinates $Q$, for the two dimensional target used above and for a four dimensional target $\exp\big(\tfrac12\sum_j\sin\pi x_j\big)$, each fitted from 3000 noisy samples. For each $Q$ we draw five different embeddings and show the median error with the range.
+
+In two dimensions the error falls steadily, from 0.54 with three coordinates to 0.048 with fifteen and 0.011 with thirty. In four dimensions progress is much slower: 0.63 with three coordinates, 0.33 with fifteen and 0.19 with thirty. The fixed smooth embedding that works well in two dimensions is not rich enough in four, at least not with random mixing weights and this inner function. We report this plainly because it marks the open question. The promise of the KGAM architecture in higher dimensions depends on finding inner functions closer to Kolmogorov's, or mixing weights with a guaranteed separation property, and that problem is listed in Chapter~\ref{ch:open}.
+
+\fig{ch17_Q}{Test root mean squared error of KGAM fits, on 3000 independently drawn test inputs for each dimension, against the number of embedding coordinates, for targets in two and four dimensions. Lines are medians over five random embeddings and bands show the range.}{fig:kgamQ}
+

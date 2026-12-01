@@ -1,0 +1,57 @@
+\chapter{Deep Partial Least Squares and Factor Models}\label{ch:dpls}
+
+\section{Dimension reduction with a target}
+
+Many prediction problems have many correlated inputs and a response that depends on a few combinations of them. Principal components\index{principal components} regression first compresses the inputs by their own variance and then regresses the response on the leading components. The danger is that the directions of greatest input variance need not be the directions that predict the response. Partial least squares\index{partial least squares} \citep{wold1966} fixes this by choosing directions that maximize covariance with the response: with the columns of $X$ and $y$ centered, the first PLS weight vector is $w_1\propto X^\top y$, the scores are $t_1=Xw_1$, the inputs are deflated by projecting out $t_1$, and the process repeats.
+
+Figure~\ref{fig:plspca} compares the two on simulated data in which 40 inputs are driven by three latent factors of equal variance and the response depends nonlinearly on one factor only. Principal components\index{principal components}, which rank directions by input variance alone, mix the three factors and need all three components before they capture the signal. PLS finds it with one or two components.
+
+\fig{ch21_pls_pca}{In sample $R^2$ against number of components. PLS targets the response; principal components ignore it.}{fig:plspca}
+
+\section{Deep PLS}
+
+In \citet{psx2022dpls} we combined PLS with a deep learner. The model is
+\begin{equation}
+y = g(W^\top x) + \epsilon,
+\end{equation}
+where $W$ is the $p\times K$ projection matrix built from the PLS weights, which maps a centered input $x$ to its $K$ PLS scores, with $K$ small, and $g$ is a deep network of $K$ inputs. The PLS stage provides a supervised, linear, interpretable compression; the network captures the nonlinearity in the few resulting scores. Figure~\ref{fig:plsscores} plots the first two PLS scores colored by the response, which varies smoothly but nonlinearly over the score plane; a small network on these two inputs is the deep PLS fit, whereas a network on all 40 raw inputs must discover the compression itself from limited data; the exercises compare the two.
+
+\fig{ch21_scores}{The first two PLS scores colored by the response. A nonlinear link acting on a few supervised scores is the deep PLS model.}{fig:plsscores}
+
+The method also has a Bayesian version. Place a prior on $W$ that favors sparse loadings, for instance a horseshoe\index{horseshoe} on each column, and a Gaussian process\index{Gaussian process} or Bayesian neural network prior on $g$. The posterior then expresses uncertainty about which inputs matter and about the shape of the link. For a vector response and linear $g$ this becomes a Bayesian reduced rank regression, which has a long history in econometrics.
+
+\section{Deep factor models in finance}
+
+Empirical asset pricing is a natural home for these ideas. Expected returns of thousands of stocks are modeled as functions of dozens of firm characteristics: size, value, momentum\index{momentum}, profitability and many others. Linear factor models summarize the cross section with a handful of portfolios sorted on characteristics. In \citet{feng2024} we built deep learning versions of characteristic sorted factor models, in which a network learns the nonlinear transformations of characteristics that define the sorting, and the factor portfolios are trained end to end to price the cross section. In \citet{heaton2017} we described deep portfolio theory\index{deep portfolio theory}, in which an autoencoder compresses the returns of the constituents of an index and the compressed representation is used to construct portfolios that track or outperform it.
+
+The lessons from these applications are consistent with the rest of the book. The signal to noise ratio in returns is low, so strong regularization is essential. Supervised dimension reduction usually outperforms unsupervised. And nonlinearities and interactions among characteristics, such as momentum\index{momentum} mattering more for small firms, are real but modest, so the gains from depth come from many small improvements rather than one dramatic effect. Chapter~\ref{ch:finance} shows a simulated example of decile portfolios sorted on deep and linear forecasts.
+
+\section{Partial least squares as a Krylov method}
+
+There is an elegant algebraic fact behind PLS \citep{helland1988,phatak2002}. For centered data, and provided $\dim\mathcal{K}_K=K$, the span of the first $K$ PLS weight vectors equals the Krylov subspace\index{Krylov subspace}
+\begin{equation}
+\mathcal{K}_K = \operatorname{span}\{X^\top y,\;(X^\top X)X^\top y,\;\dots,\;(X^\top X)^{K-1}X^\top y\},
+\end{equation}
+and PLS regression with $K$ components minimizes $\|y-X\beta\|^2$ over $\beta\in\mathcal{K}_K$. The iterate after $K$ steps of the conjugate gradient algorithm applied to the normal equations $X^\top X\beta=X^\top y$ from $\beta=0$ minimizes the same objective over the same space, so for a single response the two coincide. Early stopping\index{early stopping} of conjugate gradients is therefore a form of supervised dimension reduction, and the number of PLS components plays the role of a regularization parameter, much as the number of gradient steps does for early stopping in neural networks. This connection between an algorithm and a statistical estimator is another instance of the theme of Part II.
+
+\subsection*{Toward AGI}
+
+A general agent meets high dimensional inputs with few outcomes. Supervised dimension reduction finds the directions that matter for the decision, which is cheaper and more robust than modeling everything.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item PLS chooses directions that predict the response, not those that vary most.
+\item Deep PLS applies a network to a few supervised scores.
+\item PLS is conjugate gradients on the normal equations.
+\item Strong regularization is essential when signals are weak.
+\end{itemize}
+
+\section*{Notes and further reading}
+PLS is due to \citet{wold1966} and its Krylov structure to \citet{helland1988}, with the conjugate gradient connection exploited by \citet{phatak2002}; deep PLS is \citet{psx2022dpls}; deep factor models are \citet{feng2024} and deep portfolios \citet{heaton2017}.
+
+\begin{exercises}
+\item Show that the first PLS weight vector maximizes $\operatorname{Cov}(Xw,y)^2$ subject to $\|w\|=1$.
+\item Prove that the PLS weight vectors span the Krylov subspace $\mathcal{K}_K$.
+\item Fit a deep PLS model to the simulated data of Figure~\ref{fig:plsscores} with one and two scores, and compare out of sample error on a held out split with a network on all 40 inputs, estimating the PLS projection on the training data only.
+\item Propose a horseshoe prior on PLS loadings and describe a Gibbs sampler for the resulting Bayesian reduced rank regression.
+\end{exercises}

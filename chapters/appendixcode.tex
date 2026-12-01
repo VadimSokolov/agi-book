@@ -1,0 +1,48 @@
+\chapter*{Appendix: Python Code for the Figures}
+\addcontentsline{toc}{chapter}{Appendix: Python Code for the Figures}
+\markboth{Appendix: Python Code}{Appendix: Python Code}
+
+\exhyphenpenalty=50
+
+Every figure and table in this book was produced by the Python scripts below, using NumPy, SciPy, Matplotlib and scikit\,learn (only for the Iris data) and NetworkX (only for the Florentine families data). The module \texttt{common.py} sets the plotting style and the random seed; the scripts \texttt{part1.py} to \texttt{part6.py} follow the six main parts, \texttt{part10.py} produces the simulation checks that accompany the theorems in the research chapters, \texttt{part7.py} to \texttt{part9.py} produce the figures of the chapters on kernels, variational inference, diffusion, memory, language models, preferences, Bayesian optimization, recurrent state space models, graphs, causality, prediction powered inference, interpretability, independent components, volatility, e values and endgames, \texttt{part11.py} to \texttt{part14.py} and \texttt{age\_deck/figs.py} produce the figures of the chapters on adversarial networks, general agents, Bellman operators and verification, posterior sampling, temporal differences, testing and rare events, recursive self improvement and human verification, and the artificial general engineer, and \texttt{part1\_mlp.py} holds the small neural network trainer shared by several chapters. Running any script from the scripts folder writes its figures into the folder \texttt{figs}. Apart from the GAN experiment of Chapter~\ref{ch:gan} at the end, which uses PyTorch, the scripts are deliberately written with plain NumPy rather than a deep learning framework, so that every algorithm in the book is visible line by line.
+
+\section*{common.py}
+\lstinputlisting[language=Python]{scripts/common.py}
+\section*{part1\_mlp.py}
+\lstinputlisting[language=Python]{scripts/part1_mlp.py}
+\section*{part1.py: Foundations}
+\lstinputlisting[language=Python]{scripts/part1.py}
+\section*{part2.py: Algorithms and Optimization}
+\lstinputlisting[language=Python]{scripts/part2.py}
+\section*{part3.py: Generative AI and Bayes}
+\lstinputlisting[language=Python]{scripts/part3.py}
+\section*{part4.py: Architectures}
+\lstinputlisting[language=Python]{scripts/part4.py}
+\section*{part5.py: Games, Search and Reinforcement Learning}
+\lstinputlisting[language=Python]{scripts/part5.py}
+\section*{part6.py: Applications}
+\lstinputlisting[language=Python]{scripts/part6.py}
+\section*{part7.py: Kernels, Variational Inference, Diffusion, Memory, Language, Preferences, Bayesian Optimization and Recurrent State Space Models}
+\lstinputlisting[language=Python]{scripts/part7.py}
+\section*{part8.py: Graphs, Causality, Prediction Powered Inference and Interpretability}
+\lstinputlisting[language=Python]{scripts/part8.py}
+\section*{part9.py: Independent Components, Volatility, E Values and Endgames}
+\lstinputlisting[language=Python]{scripts/part9.py}
+\section*{part10.py: Theory Checks for the Research Chapters}
+\lstinputlisting[language=Python]{scripts/part10.py}
+\section*{part11.py: Adversarial Networks and GBC}
+\lstinputlisting[language=Python]{scripts/part11.py}
+\section*{part12.py: General Agents, Bellman Operators and Verification}
+\lstinputlisting[language=Python]{scripts/part12.py}
+\section*{part13.py: Posterior Sampling, Temporal Differences, Testing and Rare Events}
+\lstinputlisting[language=Python]{scripts/part13.py}
+\section*{part14.py: Recursive Self Improvement and Human Verification}
+\lstinputlisting[language=Python]{scripts/part14.py}
+\section*{age\_deck/figs.py: The Artificial General Engineer}
+\lstinputlisting[language=Python]{scripts/age_deck/figs.py}
+\section*{gan\_gbc: The GAN and GBC Experiment (PyTorch)}
+The four figures of the experiment in Chapter~\ref{ch:gan} were produced by these scripts, which need PyTorch: \texttt{exp.py} for the quantile map, \texttt{exp2.py} and \texttt{exp2L.py} for the five seed comparison, and \texttt{plot2.py} for the table and the remaining figures.
+\lstinputlisting[language=Python]{scripts/gan_gbc/exp.py}
+\lstinputlisting[language=Python]{scripts/gan_gbc/exp2.py}
+\lstinputlisting[language=Python]{scripts/gan_gbc/exp2L.py}
+\lstinputlisting[language=Python]{scripts/gan_gbc/plot2.py}

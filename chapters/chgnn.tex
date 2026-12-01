@@ -1,0 +1,68 @@
+\chapter{Graph Neural Networks and Graph Transformers}\label{ch:graph}
+
+\section{Data on networks}
+
+Much of the world's data lives on graphs: social networks, road networks, molecules, citation networks, supply chains, the positions of pieces on a chessboard and the families of Renaissance Florence. A graph neural network computes a representation for each node by repeatedly aggregating information from its neighbors. Graph transformers\index{transformer} replace fixed neighborhood aggregation with attention\index{attention} over nodes, with the graph structure entering through positional encodings\index{positional encoding} or attention biases. Both are natural extensions of the architectures of the previous chapters, and both have clean statistical interpretations as smoothing on a graph.
+
+\section{The Medici and the Florentine families}
+
+\citet{padgett1993} assembled the marriage and business ties among the leading families of fifteenth century Florence to explain the rise of the Medici. Figure~\ref{fig:medici} draws the marriage network of fifteen families, with node size increasing in betweenness centrality: for a given family, the fraction of shortest paths between two other families that pass through it, averaged over all such pairs. The Medici stand out: on average, more than half of the shortest paths between pairs of other families run through them. They were not the richest family, but they occupied the position that connected otherwise separate factions. Padgett and Ansell traced Medici control to this bridging position, exploited through what they called robust action: moves that different factions could read in different ways.
+
+\fig{chgnn_medici}{The Florentine marriage network. Node size increases with betweenness centrality; the Medici are highlighted.}{fig:medici}
+
+Figure~\ref{fig:centrality} compares three centralities. Betweenness singles out the Medici. Eigenvector centrality, which rewards ties to well connected families, and PageRank, which models a random walk on the network, also rank them first but by smaller margins. Each centrality is a different answer to the question of which node matters, and a graph neural network can learn which answer is relevant for a given prediction task. The Medici network is the benchmark case of a structure that lasts, and it is the natural test bed for graph transformers\index{transformer} that predict the power and wealth of families from the shape of their ties.
+
+\fig{chgnn_centrality}{Betweenness, eigenvector and PageRank centralities of the Florentine families, ordered by betweenness. The PageRank values are multiplied by three for display.}{fig:centrality}
+
+\section{Message passing}
+
+A message passing layer updates the representation of node $v$ by
+\begin{equation}
+h_v^{(l+1)} = \sigma\Big(W_1h_v^{(l)} + W_2\sum_{u\in\mathcal{N}(v)}c_{uv}\,h_u^{(l)}\Big),
+\end{equation}
+where $\mathcal{N}(v)$ is the set of neighbors and $c_{uv}$ normalizes by degree. The graph convolutional network of \citet{kipf2017} uses the symmetric normalization $\tilde D^{-1/2}\tilde A\tilde D^{-1/2}$ of the adjacency matrix $A$ with self loops, $\tilde A=A+I$, where $\tilde D$ is the diagonal matrix of row sums of $\tilde A$. Stacking the node representations $h_v^{(l)\top}$ as the rows of $H^{(l)}$, a layer computes $H^{(l+1)}=\sigma(\tilde D^{-1/2}\tilde A\tilde D^{-1/2}H^{(l)}W^{(l)})$. Without the nonlinearity and weights, repeated application of the normalized adjacency is a diffusion on the graph. Figure~\ref{fig:graphdiff} starts a unit signal at the Medici and applies six steps of this diffusion: after one step the signal reaches their marriage partners, after two it reaches most of the network, and after several it approaches a stationary profile determined by degrees.
+
+\fig{chgnn_diffusion}{Diffusion of a signal placed on the Medici through six layers of normalized message passing.}{fig:graphdiff}
+
+This picture explains both the power and the weakness of message passing. A few layers spread information to where it is needed. Too many layers oversmooth: on a connected graph, every node representation converges to a multiple of one common vector, scaled only by $\sqrt{d_v+1}$ for node $v$ of degree $d_v$, and the network loses the ability to distinguish nodes. The tradeoff is the bandwidth\index{bandwidth} tradeoff of kernel smoothing (Chapter~\ref{ch:transformers}) on a graph, with the number of layers playing the role of the bandwidth.
+
+\section{Semi supervised node classification}
+
+Graph neural networks shine when labels are scarce but structure is informative. Figure~\ref{fig:sbm} generates a network of 120 nodes from a stochastic block model with three communities, gives each node noisy features, and labels only four nodes per community. A linear classifier on the raw features is poor. After one step of propagation over the graph, accuracy on the unlabeled nodes jumps; after two or three steps it is nearly perfect, because propagation averages the features within communities and averages out the noise. The propagation is a fixed averaging over neighbors, and it resembles empirical Bayes\index{empirical Bayes} shrinkage (Chapter~\ref{ch:bayes}) toward nearby observations, where the group is defined by the graph.
+
+\fig{chgnn_sbm}{Test accuracy of a linear classifier after several steps of feature propagation on a three community stochastic block model, with 12 labeled nodes.}{fig:sbm}
+
+\section{Spectral views and positional encodings}
+
+The graph Laplacian $L=D-A$, where $D$ is the diagonal matrix of degrees, plays the role on a graph that the negative second derivative plays on a line. Its eigenvectors are the graph's Fourier modes, ordered from smooth to rough by their eigenvalues. For a connected graph, the signs of the second eigenvector, the Fiedler vector, give a heuristic split of the graph into two loosely connected parts. Figure~\ref{fig:spectral} embeds the Florentine families using the second and third eigenvectors: families that are close in the network tend to be close in the embedding, and peripheral families appear at the extremes.
+
+\fig{chgnn_spectral}{Spectral embedding of the Florentine families by the second and third Laplacian eigenvectors. Marker size increases with degree.}{fig:spectral}
+
+Graph transformers\index{transformer} use exactly these eigenvectors, or random walk statistics, as positional encodings\index{positional encoding}, because a set of nodes has no natural order and attention\index{attention} by itself ignores structure. With Laplacian positional encodings and attention biases that depend on shortest path distances, a transformer can attend to distant nodes directly, which avoids the oversmoothing of deep message passing (attention can oversmooth in its own way when many layers are stacked) while keeping the structural information. From the kernel smoothing perspective, a graph transformer learns a kernel on nodes that combines feature similarity with graph distance.
+
+\section{A Bayesian view}
+
+A zero mean Gaussian Markov random field with precision matrix $\tau L+\epsilon I$, $\tau,\epsilon>0$, is a prior on node values that favors smoothness over the graph. Its posterior mean given noisy observations at some nodes is $(\tau L+\epsilon I+\Lambda)^{-1}\Lambda y$, where $\Lambda$ is diagonal with the observation precisions. Writing $B=\tau D+\epsilon I+\Lambda$, the inverse expands as $B^{-1/2}\sum_{r\ge0}(\tau B^{-1/2}AB^{-1/2})^rB^{-1/2}$, a series that converges because $\tau B^{-1/2}AB^{-1/2}=B^{1/2}(\tau B^{-1}A)B^{-1/2}$ is similar to $\tau B^{-1}A$, which has nonnegative entries and row sums below one and hence spectral radius below one. The posterior mean is therefore a weighted sum of powers of an adjacency matrix normalized by degrees and observation precisions, which is a graph convolutional network with fixed weights. Graph neural networks can therefore be read as learned, nonlinear generalizations of Gaussian Markov random field smoothing, and their uncertainty can be quantified by the same Bayesian machinery used for spatial statistics.
+
+\subsection*{Toward AGI}
+
+Much of the world is relational: molecules, meshes, markets, families. Graph networks carry the right symmetries for such data, and in Chapter~\ref{ch:age} they become the learned surrogate for mesh simulation that an artificial engineer uses.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Graph neural networks aggregate information from neighbors by message passing.
+\item Message passing is diffusion on the graph; too many layers oversmooth.
+\item Laplacian eigenvectors provide positional encodings for graph transformers.
+\item Graph convolutions generalize Gaussian Markov random field smoothing.
+\end{itemize}
+
+\section*{Notes and further reading}
+The Florentine families analysis is \citet{padgett1993}; graph convolutional networks are \citet{kipf2017}.
+
+\begin{exercises}
+\item Compute the betweenness of each Florentine family by hand for the subnetwork induced by any five families of your choice and verify the definition.
+\item Show that repeated multiplication by $\tilde D^{-1/2}\tilde A\tilde D^{-1/2}$ converges, for a connected graph, to a rank one matrix proportional to $\tilde D^{1/2}\mathbf{1}\mathbf{1}^\top\tilde D^{1/2}$, and explain oversmoothing.
+\item Implement a two layer graph convolutional network with learned weights for the stochastic block model of Figure~\ref{fig:sbm} and compare it with fixed propagation.
+\item Show that the posterior mean of the Gaussian Markov random field is a convergent power series in $\tau B^{-1/2}AB^{-1/2}$, with $B=\tau D+\epsilon I+\Lambda$.
+\item Hold out two of the Medici marriage links whose removal leaves the network connected, for example those to Barbadori and Ridolfi, use Laplacian eigenvectors of the remaining network as positional encodings for a single attention layer, and predict which of the families not linked to the Medici are the held out partners.
+\end{exercises}

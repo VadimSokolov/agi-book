@@ -1,0 +1,60 @@
+\chapter{Perfect Play: Endgame Tablebases}\label{ch:endgame}
+
+\section{Solving part of chess}
+
+AlphaZero\index{AlphaZero} learns an approximate value function. For positions with few pieces, chess engines have something better: the exact value function, computed by retrograde analysis and stored in endgame tablebases. A tablebase lists, for every legal position with a given set of pieces, whether it is a win, draw or loss with best play and how many moves the result takes. Tablebases now cover all positions with up to seven pieces. They are the ground truth against which learned evaluations can be checked, and they show in miniature how dynamic programming (Chapter~\ref{ch:dp}) solves a game exactly.
+
+\section{Retrograde analysis}
+
+Retrograde analysis runs the Bellman recursion backward from the end of the game. For king and queen against king (KQK):
+\begin{enumerate}[itemsep=2pt]
+\item Enumerate all legal placements of the three pieces with each side to move.
+\item Mark every position with Black to move that is checkmate as lost for Black in zero plies.
+\item A position with White to move not yet labeled is won in $k$ plies if some White move leads to a Black to move position lost in $k-1$ plies.
+\item A position with Black to move not yet labeled is lost in $k$ plies if every Black move leads to a White to move position won in at most $k-1$ plies, and at least one in exactly $k-1$.
+\item Repeat steps 3 and 4 with increasing $k$ until nothing changes.
+\end{enumerate}
+Positions never labeled are draws: stalemates, positions where Black can capture an undefended queen, and positions from which Black can force play into those. The procedure is value iteration\index{value iteration} on a finite game graph, with terminal rewards for mate, and it terminates because the set of positions is finite and each step labels positions with a strictly larger distance.
+
+We implemented this in plain Python for KQK, about two hundred and twenty thousand placements with Black to move. The computation takes under a minute. It finds 144{,}508 winning positions with White to move and a maximum distance to mate of exactly ten moves, which is consistent with the known value for this ending, a check on the computed maximum. Figure~\ref{fig:dtm} shows the distribution of the distance to mate: most positions are won in five to eight moves, and only a few require the full ten.
+
+\fig{chkqk_dtm}{Distribution of the number of moves to mate with best play in king and queen against king, White to move, computed by retrograde analysis.}{fig:dtm}
+
+\section{What the value function knows}
+
+Figure~\ref{fig:dtmheat} averages the distance to mate by the square of the Black king. The defending king lasts longest in the center and is mated fastest on the edge and in the corners, which is the principle every player learns: drive the king to the edge. A learned value function should rediscover this pattern, and the tablebase lets us measure exactly how well it does. The pattern is also the mobility pattern of Chapter~\ref{ch:alphazero}: a lone king on an empty board has eight moves from the center, five from an edge and three from a corner (geometric move counts, not squares safe from attack).
+
+\figw{chkqk_heat}{Mean distance to mate as a function of the Black king's square in king and queen against king, averaged over winning positions with White to move.}{fig:dtmheat}{0.85}
+
+\section{Tablebases and learned evaluation}
+
+Tablebases and neural networks are complementary. A tablebase is exact but covers only small material; a network covers everything but approximately. Modern engines use both: the search consults the tablebase when few pieces remain, and the network elsewhere. Tablebases also provide training targets for networks and benchmarks for their calibration. Studies such as Plaskett's puzzle\index{Plaskett's puzzle} \citep{maharaj2022chess} are designed to defeat pattern recognition, and many of them resolve into tablebase positions in which the computer is perfect and the network can be measured against perfection.
+
+The size of tablebases illustrates the limits of exact methods. KQK has a few hundred thousand positions; seven piece tables have hundreds of trillions, stored in compressed form in many terabytes. A complete eight piece tablebase is beyond current storage. Exact dynamic programming scales with the state space, which grows exponentially with material; learned value functions scale with the complexity of the patterns, which is why AlphaZero\index{AlphaZero}'s approach generalizes where tablebases cannot.
+
+\section{Distance to mate versus probability of winning}
+
+A tablebase reports the distance to mate (or to a capture that converts to a simpler won ending). An engine like Leela Chess Zero\index{Leela Chess Zero} estimates the probability of winning. The two disagree in instructive ways. Two moves that both win have the same probability of winning, one, but different distances to mate, and an engine that maximizes only the probability of winning may play aimlessly in a won position, never quite converting. Conversely, in positions that are theoretically drawn but practically difficult, a probability of winning estimate against a fallible opponent is more useful than the tablebase's verdict of draw. This is the distinction between the game theoretic value and the expected utility\index{expected utility} against a given opponent, a distinction that matters whenever an AI system plays against humans rather than against perfect players.
+
+\subsection*{Toward AGI}
+
+A tablebase is a perfect verifier and a complete solution in one object. It is the ideal against which every learned evaluator can be scored, and a model of what verification would look like in other domains if it were free.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Retrograde analysis computes the exact value function of an endgame by backward induction.
+\item King and queen against king is won in at most ten moves, confirmed by our computation.
+\item Exact tables are ground truth for testing learned evaluations.
+\item Distance to mate and probability of winning are different objectives.
+\end{itemize}
+
+\section*{Notes and further reading}
+Tablebases are the exact counterpart of the learned value functions of \citet{silver2018}; endgame studies as tests of engines are discussed in \citet{maharaj2022chess}.
+
+\begin{exercises}
+\item Count by hand the KQK placements with Black to move: the three pieces on distinct squares and the kings not adjacent (Black may be in check). Compare with the 223{,}944 placements enumerated by our code.
+\item Modify the retrograde code to compute king and rook against king. What is the maximum distance to mate? (It should be sixteen moves.)
+\item Train a small network on KQK positions to predict the distance to mate from the coordinates of the three pieces, and measure its accuracy against the tablebase.
+\item Explain why retrograde analysis is value iteration, and identify the reward, the discount factor and the terminal states.
+\item Design a utility that combines the probability of winning with the distance to mate so that an engine converts won positions efficiently.
+\end{exercises}

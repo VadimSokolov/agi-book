@@ -1,0 +1,76 @@
+\chapter{Prior Fitted Networks and Amortized Bayes}\label{ch:tabpfn}
+
+\section{Training on the prior}
+
+A prior fitted network\index{prior fitted network} (PFN) is a transformer\index{transformer} trained to output the posterior predictive\index{posterior predictive} distribution of a Bayesian model. \citet{muller2022} introduced the idea under the title \emph{Transformers can do Bayesian inference}. Training proceeds entirely on synthetic data:
+\begin{enumerate}[itemsep=1pt]
+\item draw a task from a prior: a function $f$, a noise level, a data generating mechanism;
+\item draw a data set $D=\{(x_i,y_i)\}_{i=1}^n$ and a held out query $(x^\ast,y^\ast)$ from the task;
+\item feed $D$ and $x^\ast$ to the transformer and score its predictive distribution for $y^\ast$ by the log loss.
+\end{enumerate}
+Minimizing the expected log loss over tasks drawn from the prior has a remarkable consequence.
+
+\begin{proposition}
+Let $q(y^\ast\mid x^\ast,D)$ be any conditional density model. The expected log loss $\E_{p(D,x^\ast,y^\ast)}[-\log q(y^\ast\mid x^\ast,D)]$ is minimized by the posterior predictive\index{posterior predictive} $p(y^\ast\mid x^\ast,D)$ of the Bayesian model that generated the training tasks.
+\end{proposition}
+
+The proof is one line: the expected log loss equals the expected Kullback Leibler\index{Kullback Leibler} divergence from the posterior predictive\index{posterior predictive} plus a constant. A PFN is therefore an amortized\index{amortized} Bayesian predictor. After training, inference on a new data set with one base network is a single forward pass, with no MCMC, no optimization, and no hyperparameter tuning. Figure~\ref{fig:priordraws} shows Gaussian process\index{Gaussian process} draws at several length scales\index{length scale}, the kind of synthetic task distribution on which a PFN for regression is trained.
+
+\fig{ch19_prior_draws}{Synthetic tasks from a prior over functions: Gaussian process draws with several length scales.}{fig:priordraws}
+
+\section{TabPFN}
+
+TabPFN\index{TabPFN} \citep{hollmann2025} applies the idea to tabular data, the most common data type in business and science. Its prior is a rich family of structural causal models: random directed acyclic graphs, random nonlinear mechanisms, random noise, random feature types and missingness. A transformer\index{transformer} that attends both across rows (samples) and across columns (features) is trained on roughly a hundred million synthetic data sets drawn from this prior. On small and medium tabular problems the resulting model is competitive with carefully tuned gradient boosting ensembles, and it produces predictions in seconds. Its outputs are full predictive distributions, discretized into bins for regression.
+
+In \citet{ps2026tabpfn} we studied TabPFN\index{TabPFN} from the point of view of this book. Three conclusions stand out. The first is that its attention\index{attention} across samples is a learned kernel smoother\index{kernel smoother}, as in Chapter~\ref{ch:transformers}: each test row averages the training rows that the learned metric deems similar. The second is that the GBC framework of Chapter~\ref{ch:gbc} gives an alternative implementation of the same amortized\index{amortized} posterior, with quantile outputs in place of a binned density and with an explicit link between the prior and the training simulations. The third is that the quality of a PFN is bounded by its prior: the network can at best converge to the Bayes predictor under the prior it was trained on, and a prior that misses the structure of real data cannot be rescued by scale.
+
+\section{What a PFN learns}
+
+Figure~\ref{fig:ppd} shows the target of PFN training on a small regression problem with twelve context points. The posterior predictive\index{posterior predictive} under a Gaussian process\index{Gaussian process} with a fixed length scale\index{length scale} gives a mean and a two standard deviation band. A PFN trained on a prior with random length scales would instead approximate the model average over length scales, whose mean is the second curve; with six equally likely length scales on a grid, each is weighted by its marginal likelihood\index{marginal likelihood}. This averaging over hyperparameters is something that practitioners usually skip, fixing hyperparameters at point estimates; a PFN does it automatically because it was trained on the hierarchical prior.
+
+\fig{ch19_ppd}{The posterior predictive that a prior fitted network is trained to reproduce: fixed length scale Gaussian process and the mean of the Bayesian model average over length scales.}{fig:ppd}
+
+\section{Risk of in context predictors}
+
+How much does the full Bayesian computation matter compared with simpler in context rules? Figure~\ref{fig:pfnrisk} draws random tasks from a Gaussian process\index{Gaussian process} prior with length scales\index{length scale} in $\{0.1,0.2,0.3\}$ and compares three predictors of a held out point as the context grows: the exact Gaussian process posterior mean with the true length scale, a softmax attention\index{attention} smoother with fixed bandwidth\index{bandwidth} (one attention layer), and linear regression. The Gaussian process predictor, an oracle that is told the true length scale, is best by a wide margin and its relative advantage grows with the context size, because it uses the kernel matrix inverse to account for correlations among the context points. The attention smoother improves with more data but slowly. Linear regression barely improves, because the tasks are nonlinear. The target of a PFN trained on this prior, the posterior mean that averages over the three length scales, uses only the context, so its risk lies between the oracle curve and the attention smoother, and a trained PFN approaches it as depth and training increase.
+
+\fig{ch19_risk}{Prediction risk on Gaussian process tasks for three in context predictors as the context size grows.}{fig:pfnrisk}
+
+\section{Amortization and its limits}
+
+Amortized\index{amortized} inference trades a large upfront cost (training on the prior) for very cheap inference. The trade is worth it when the same kind of problem is solved many times. Its limits are those of any learned approximation:
+\begin{itemize}[itemsep=1pt]
+\item \emph{Context length.} Attention cost grows quadratically with the number of training rows in context, so PFNs are best suited to data sets with up to a few thousand or tens of thousands of rows, with the usable context depending on the number of features, the implementation and the hardware.
+\item \emph{Prior mismatch.} If real data violate the prior, for example through heavier tails or different interaction structure, the PFN's predictions inherit the mismatch.
+\item \emph{Amortization gap.} Even under the correct prior, the network approximates the Bayes predictor only up to its capacity and training. Simulation based calibration and comparison with exact posteriors on small problems are essential checks.
+\end{itemize}
+
+\section{The connection to GBC and to particle learning}
+
+GBC (Chapter~\ref{ch:gbc}) and PFNs are two implementations of the same principle: learn the map from data to posterior by supervised learning on draws from the joint distribution of parameters and data. GBC usually conditions on a fixed vector of summary statistics and outputs quantiles; PFNs condition on the raw data set as a sequence and output a predictive density. A transformer\index{transformer} with a key value cache that is updated as rows arrive resembles a particle learning\index{particle learning} filter (Chapter~\ref{ch:particle}) whose sufficient statistics\index{sufficient statistics} are learned rather than derived. The analogy is loose: the cache stores the attention representations of the whole history and grows linearly with the context, whereas particle learning carries fixed dimensional conditional sufficient statistics and resamples predictively, and recurrent or state space summaries are closer to that. Combining the explicit sufficient statistics of particle learning with the learned summaries of a PFN is a promising direction for streaming tabular data.
+
+\section{Implications for Bayesian statistics}
+
+PFNs change the economics of Bayesian inference. The traditional cost of Bayes was computation at analysis time. With amortization, the cost moves to the construction of the prior and the one time training. The craft of the Bayesian statistician moves accordingly: from designing MCMC samplers to designing priors over data generating processes that are rich enough to cover real problems. That is a welcome shift, because it puts the emphasis back on modeling, where it belongs.
+
+\subsection*{Toward AGI}
+
+Prior fitted networks are amortized Bayes in its purest form: a transformer trained on draws from a prior becomes the posterior predictive for that prior. They are the clearest evidence that a large network trained on many tasks can learn to approximate a Bayesian mixture over those tasks, a small scale analog of the mixture of Chapter~\ref{ch:agi}, and they show that the prior is where generality is decided.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item A PFN is trained on synthetic tasks to output posterior predictive distributions.
+\item Minimizing expected log loss over the prior recovers the Bayes predictor.
+\item TabPFN applies the idea to tabular data with a prior over structural causal models.
+\item A PFN can be no better than the prior it was trained on.
+\end{itemize}
+
+\section*{Notes and further reading}
+Prior fitted networks are introduced in \citet{muller2022} and TabPFN in \citet{hollmann2025}. Our analysis connecting TabPFN to GBC and kernel smoothing is \citet{ps2026tabpfn}.
+
+\begin{exercises}
+\item Prove that the expected log loss is minimized by the posterior predictive, writing the loss as an expected Kullback Leibler divergence plus the expected entropy of the posterior predictive.
+\item Compute the marginal likelihood weights over length scales for the data in Figure~\ref{fig:ppd} and verify the model average.
+\item Train a small transformer (two layers, two heads) on random Gaussian process regression tasks with 16 context points and compare its predictions with the exact posterior mean.
+\item Design a prior over tabular data sets that includes heavy tailed noise and heteroskedasticity. How would you check that a PFN trained on it is calibrated on real data?
+\end{exercises}

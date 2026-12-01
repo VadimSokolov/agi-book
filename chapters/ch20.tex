@@ -1,0 +1,94 @@
+\chapter{Mixture of Experts Architectures}\label{ch:moe}
+
+\section{Divide and conquer}
+
+A mixture of experts\index{mixture of experts} (MoE) model divides the input space among several specialized submodels, the experts, and uses a gating network\index{gating network} to decide which experts handle each input. The idea is old. \citet{jacobs1991} proposed adaptive mixtures of local experts, and \citet{jordan1994} organized experts hierarchically and fitted the model by EM. The idea is also at the center of the largest language models\index{language model} in use today. Sparse MoE layers, introduced between recurrent layers by \citet{shazeer2017} and brought into the transformer\index{transformer} by \citet{lepikhin2021} and \citet{fedus2022}, replace its dense feedforward block by many expert feedforward networks and route each token to a small number of them, so that the number of parameters grows with the number of experts while the computation per token does not.
+
+\section{The model}
+
+With $K$ experts $\mu_k(x;\theta_k)$ and a softmax gate, the MoE prediction is
+\begin{equation}\label{eq:moe}
+\hat y(x) = \sum_{k=1}^K g_k(x)\,\mu_k(x), \qquad g_k(x) = \frac{\exp(v_k^\top x + b_k)}{\sum_j\exp(v_j^\top x + b_j)}.
+\end{equation}
+where $v_k$ and $b_k$ are the gate parameters. As a probability model, the gate defines a latent assignment $z\in\{1,\dots,K\}$ with $\Prob(z=k\mid x)=g_k(x)$, and given the assignment the response follows expert $k$:
+\begin{equation}
+p(y\mid x) = \sum_{k=1}^K g_k(x)\,p_k(y\mid x,\theta_k).
+\end{equation}
+This is a mixture of regressions with covariate dependent mixing weights. Figure~\ref{fig:gating} shows a softmax gate on a two dimensional input with four experts: the input space is partitioned into convex regions by the top one choice, and the gate's confidence falls near the boundaries, where several experts share responsibility.
+
+\fig{ch20_gating}{A softmax gate over four experts in two dimensions. Left: the region where each expert has the largest weight. Right: the largest gate value, low near region boundaries.}{fig:gating}
+
+\section{Fitting by EM}
+
+The latent assignment makes EM natural. In the E step compute the responsibilities
+\begin{equation}
+r_{ik} = \frac{g_k(x_i)\,p_k(y_i\mid x_i,\theta_k)}{\sum_jg_j(x_i)\,p_j(y_i\mid x_i,\theta_j)}.
+\end{equation}
+In the M step fit each expert by weighted maximum likelihood with weights $r_{ik}$ (a weighted least squares problem for linear experts) and fit the gate by a multinomial logistic regression\index{logistic regression} of the responsibilities on $x$. The gate step can itself use Pólya Gamma\index{Pólya Gamma} augmentation or the SM EM algorithm\index{EM algorithm} of Chapter~\ref{ch:fastcompute}, which makes every step of the algorithm a weighted least squares solve.
+
+Figure~\ref{fig:moeem} fits a mixture of three linear experts to data from a function that is linear on the left, sinusoidal in the middle and linear with a different slope on the right. EM finds three experts whose gates divide the line into three overlapping regions, and the combined prediction is a smooth curve that follows the data. Figure~\ref{fig:moell} shows the log likelihood increasing at every iteration in this seeded run. EM guarantees this for an exact M step; the gate update here uses a few gradient steps, and a partial M step of this kind keeps the guarantee as long as it ascends the auxiliary objective.
+
+\fig{ch20_moe_em}{A mixture of three linear experts with a single softmax gate, fitted by EM. Top: data, experts (dotted) and the gated prediction. Bottom: gate values.}{fig:moeem}
+
+\figw{ch20_em_ll}{Log likelihood across EM iterations for the mixture of experts.}{fig:moell}{0.9}
+
+\section{Router weights as a kernel}
+
+Equation \eqref{eq:moe} has the same form as attention\index{attention} \eqref{eq:attention}: a softmax weighted average. In attention the weights are computed between a query and the keys of other tokens, and the values are those tokens' representations. In a mixture of experts\index{mixture of experts} the weights are computed between the input and a fixed set of learned expert keys $v_k$ and biases $b_k$, and the values are the experts' outputs. A gate is therefore attention over a learned memory of experts, and Figure~\ref{fig:moekernel} shows the router weights as functions of a one dimensional token representation: each expert dominates one interval, the two inner experts through bumps and the two outer ones through monotone shoulders, so the weights act as a kernel over experts. \citet{zheng2026} develop this Nadaraya Watson\index{Nadaraya Watson} view of MoE and use it to design better routers.
+
+\fig{ch20_kernel}{Router weights over four experts as a function of a one dimensional token representation. Each expert dominates one interval; the inner weights are bumps and the outer weights are monotone.}{fig:moekernel}
+
+\section{Sparse routing}
+
+Dense MoE evaluates every expert for every input, which saves nothing. Sparse MoE keeps only the top $k$ gate values, typically $k=1$ or $2$, renormalizes them, and evaluates only those experts:
+\begin{equation}
+\hat y(x) = \sum_{j\in\text{Top}_k(g(x))}\frac{g_j(x)}{\sum_{i\in\text{Top}_k(g(x))}g_i(x)}\,\mu_j(x).
+\end{equation}
+With $E$ experts per layer and top $k$ routing, the number of expert parameters grows like $E$ while the active parameters per token stay at $k$ experts' worth. Figure~\ref{fig:capacity} illustrates the decoupling for feedforward experts of the size used in a large transformer\index{transformer} layer (model width 4096, expert hidden width 16384, counting two weight matrices per expert): with 256 experts the layer holds about 34 billion parameters, but each token uses only about 0.27 billion.
+
+\fig{ch20_capacity}{Total and active expert parameters per layer as the number of experts grows, with top two routing.}{fig:capacity}
+
+The Switch Transformer\index{Switch Transformer} \citep{fedus2022} used $k=1$, scaling the chosen expert's output by its gate value instead of renormalizing, and showed that sparse models reach a given quality several times faster than dense models with the same compute per token. Mixtral \citep{jiang2024mixtral} used eight experts with top two routing in every layer. DeepSeek V3 \citep{deepseek2024v3} used, in each sparse layer, one shared expert that every token uses and eight activated routed experts out of 256 small fine grained ones.
+
+\section{Load balancing}
+
+A router left to itself tends to collapse: a few experts receive most of the tokens, become better because they are trained more, and attract still more tokens. Figure~\ref{fig:load} simulates top two routing of 8192 tokens to 16 experts with a random router when the token representations share a common component. Without balancing, a few experts take most of the load. Two remedies are standard. An auxiliary loss adds a penalty proportional to $E\sum_k f_kP_k$, where $f_k$ is the fraction of tokens routed to expert $k$ and $P_k$ its mean gate probability, which encourages balanced routing \citep{fedus2022}; when the $f_k$ and $P_k$ are similarly ordered across experts, its minimum value of one is attained at uniform routing. Alternatively, a bias added to each expert's routing score is adjusted up when the expert is underloaded and down when it is overloaded, without adding a term to the loss \citep{wang2024auxfree}. The second bar series in Figure~\ref{fig:load} shows the bias method producing nearly uniform load.
+
+\fig{ch20_load}{Fraction of routing assignments sent to each of 16 experts under top two routing, without balancing and with bias based balancing. The dotted line is uniform load.}{fig:load}
+
+From the Bayesian side, load balancing\index{load balancing} is a prior on the mixing proportions. A symmetric Dirichlet prior with a large concentration parameter pulls the average gate probabilities toward uniform, and its log density contributes a smooth penalty on the $P_k$ that plays the role of the auxiliary loss. Collapse is the familiar degeneracy of mixture models fitted by maximum likelihood, where one component can absorb the data, and the remedies are the familiar ones.
+
+\section{Bayesian mixtures of experts}
+
+A full Bayesian treatment places priors on gate and expert parameters and averages over the latent assignments. Gibbs sampling alternates between drawing assignments from their conditional probabilities $r_{ik}$, drawing expert parameters given their assigned data, and drawing gate parameters by Pólya Gamma\index{Pólya Gamma} augmentation of the multinomial logit. The number of experts can itself be uncertain, with a Dirichlet process or a sparse prior on mixing weights that switches off unneeded experts. For large language models\index{language model} these computations are too expensive in full, but the Bayesian view informs practice: shrinkage priors on gates temper overconfident routing, priors on expert weights tie experts together and reduce redundancy, and averaging over routing randomness at inference time gives a measure of uncertainty.
+
+\section{Why experts help}
+
+Several explanations for the success of MoE models are consistent with the statistical view. A mixture of simple experts can approximate a complicated function with fewer parameters per region than a single global model, which is the local modeling argument for kernel methods and trees. Specialization lets experts learn distinct skills, such as different languages or domains, which reduces interference between tasks. And sparsity in routing makes very large capacity affordable, so the model can memorize more facts. Recent work suggests that even dense feedforward layers behave like sparse mixtures internally, with only a few neurons strongly active for a given token, which supports the view that sparsity is the natural regime for these layers.
+
+\section{Experts beyond language models}
+
+The mixture of experts\index{mixture of experts} idea appears throughout AI: in recommender systems with multi gate experts for multiple objectives, in vision transformers\index{transformer} with routed patches, in reinforcement learning with experts for different phases of a game, and in forecasting with regime switching models whose experts correspond to market states. In finance a two expert model with a gate driven by volatility is a smooth threshold autoregression; in chess, separate evaluation experts for the middlegame and endgame, blended by a game phase computed from the material on the board, are the tapered evaluation used by traditional engines.
+
+\subsection*{Toward AGI}
+
+A general system must serve very different tasks without paying for all of its parameters on each. Routing to experts is how present large models do it. The statistical question, which expert knows what, is the old one of gated mixtures.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item A mixture of experts is a mixture of regressions with input dependent weights.
+\item EM fits the model by alternating responsibilities and weighted fits.
+\item Sparse routing decouples total parameters from compute per token.
+\item Load balancing is a prior on routing proportions.
+\end{itemize}
+
+\section*{Notes and further reading}
+The classical papers are \citet{jacobs1991} and \citet{jordan1994}; the sparse revival is \citet{shazeer2017}, \citet{lepikhin2021} and \citet{fedus2022}; modern systems include \citet{jiang2024mixtral} and \citet{deepseek2024v3}, with auxiliary loss free balancing in \citet{wang2024auxfree} and a kernel view in \citet{zheng2026}.
+
+\begin{exercises}
+\item Derive the EM updates for a mixture of $K$ linear regression experts with a softmax gate, and show that the gate update is a multinomial logistic regression with fractional responses.
+\item Show that the auxiliary load balancing loss $E\sum_kf_kP_k$ is at least one, its value at uniform routing, when $\sum_kf_k=\sum_kP_k=1$ and the $f_k$ and $P_k$ are similarly ordered. Find a top one router with two experts for which the loss falls below one.
+\item Implement top one routing for the mixture of experts in Figure~\ref{fig:moeem}. How does the prediction change near the gate boundaries?
+\item Write the router of a sparse MoE layer as attention over $E$ learned keys and compare its cost with self attention over $T$ tokens.
+\item Place a symmetric Dirichlet prior on the average gate probabilities and derive the penalty it adds to the log likelihood. Compare it with the auxiliary loss.
+\end{exercises}

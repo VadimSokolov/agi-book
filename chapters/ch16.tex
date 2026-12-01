@@ -1,0 +1,66 @@
+\chapter{Double Descent from a Bayesian Viewpoint}\label{ch:doubledescent}
+
+\section{The puzzle}
+
+Classical theory says that test error is U shaped in model complexity (Figure~\ref{fig:biasvar}). Practitioners of deep learning observed something different: as the number of parameters grows past the number of training points, test error first spikes and then falls again, often below the minimum of the classical U. \citet{belkin2019} named this \emph{double descent}. The phenomenon is not special to neural networks. It appears in linear regression with random features\index{random features}, in kernel regression and in boosting, and \citet{hastie2022} gave a precise asymptotic analysis of minimum norm\index{minimum norm} least squares.
+
+\section{A random features experiment}
+
+Figure~\ref{fig:dd} reproduces the effect. We draw $n=100$ training points from a single index model $y=\tanh(2\beta^\top x)+\epsilon$ with $x\in\R^{20}$, build $p$ random ReLU\index{ReLU} features $\max(w_k^\top x,0)$, and fit the outer weights by minimum norm\index{minimum norm} least squares, $\hat a = F^+y$, where $F$ is the $n\times p$ matrix of random features and $F^+$ is its Moore Penrose pseudoinverse. As $p$ grows toward $n$ the test error rises sharply, peaking at the interpolation threshold\index{interpolation threshold} $p=n$, where the feature matrix is square and badly conditioned. Beyond the threshold the error descends again, and with $p=1000$ features it is lower than anywhere in the underparameterized regime. Training error (dotted) reaches zero at $p=n$ and stays there; on the logarithmic scale the display floors it at $10^{-6}$.
+
+\fig{ch16_double_descent}{Double descent with random ReLU features and $n=100$. Minimum norm least squares spikes at $p=n$; ridge regression with a tuned penalty, the Bayes posterior mean, does not.}{fig:dd}
+
+The second curve in Figure~\ref{fig:dd} is ridge regression\index{ridge regression} with the penalty chosen from the grid $\{0.01,0.1,1,10\}$ by test error, an oracle choice that a validation set would approximate. It shows no spike. The Bayesian posterior mean under a Gaussian prior on the outer weights is ridge regression, so a properly regularized Bayesian estimator removes the peak. Minimum norm\index{minimum norm} least squares is the limit of ridge as the penalty tends to zero; it is the posterior mean under an improper flat prior in the directions the data inform and a point mass at zero in the remaining directions.
+
+\section{Asymptotic theory}
+
+\citet{hastie2022} studied the proportional limit $p/n\to\gamma$ for isotropic features. With signal strength $r^2=\|\beta\|^2$ and noise variance $\sigma^2$, the limiting excess prediction risk $R(\gamma)$ of minimum norm least squares, which for isotropic features equals $\E\|\hat\beta-\beta\|^2$, is
+\begin{equation}\label{eq:ddrisk}
+R(\gamma) = \begin{cases} \sigma^2\,\dfrac{\gamma}{1-\gamma}, & \gamma<1,\\[8pt] r^2\Big(1-\dfrac1\gamma\Big) + \sigma^2\,\dfrac{1}{\gamma-1}, & \gamma>1.\end{cases}
+\end{equation}
+The variance term diverges as $\gamma\to1$ from either side. Above the threshold the bias term $r^2(1-1/\gamma)$ grows, because the minimum norm\index{minimum norm} solution projects onto an $n$ dimensional subspace of a $p$ dimensional space, while the variance falls like $1/(\gamma-1)$. Figure~\ref{fig:ddasym} plots \eqref{eq:ddrisk} for three signal strengths. In this well specified model the second descent never returns below the classical branch, which tends to zero as $\gamma\to0$: for the weakest signal the overparameterized minimum is $0.75$, at $\gamma=2$, and stronger signals do worse because the bias dominates. Overparameterization pays only when the extra features carry signal that a smaller model misses, as in the misspecified models of \citet{hastie2022}.
+
+\fig{ch16_asymptotic}{Limiting risk of ridgeless least squares as a function of $\gamma=p/n$, from equation \eqref{eq:ddrisk}, with noise variance 0.25. Curves are clipped at 20 near the pole at $\gamma=1$.}{fig:ddasym}
+
+\input{chapters/x/rid}
+
+\section{The Bayesian account}
+
+In \citet{ps2025dd} we argue that double descent\index{double descent} has a natural Bayesian interpretation and does not conflict with Occam's razor. Three observations carry the argument.
+
+First, \emph{the peak is a symptom of too little regularization}. The optimal ridge penalty is $\lambda^\star=\sigma^2p/r^2$ in the isotropic model, the ratio of noise to signal per coefficient. At this penalty there is no peak: by Proposition~\ref{prop:optridge} the Bayes estimator is optimal for every design and aspect ratio, and its risk never exceeds the prior risk $r^2$. Double descent\index{double descent} is what happens when one insists on interpolation.
+
+Second, \emph{the Bayesian marginal likelihood selects simple models when they suffice}, even in the overparameterized regime. The Dickey Savage density ratio expresses the Bayes factor\index{Bayes factor} in favor of a nested model as the ratio of posterior to prior density at the restriction, provided the prior of the smaller model is the conditional prior of the larger one at the restriction. When extra features carry no signal, the posterior under a shrinkage prior concentrates near the restriction, its density there exceeds the prior density, and the Bayes factor favors the smaller model. So Occam's razor is intact: the Bayesian prefers simpler models when the data allow, and uses complexity only when it reduces predictive risk.
+
+Third, \emph{global local shrinkage priors adapt to the effective dimension}. With a horseshoe\index{horseshoe} prior on the outer weights, the posterior effectively uses only the features that carry signal, which is why heavily overparameterized Bayesian models can still generalize. The overparameterized network with a good prior is not a model with $p$ free parameters; it is a model with a data determined effective number of parameters, typically far smaller than $p$.
+
+\section{Implications for deep learning}
+
+Several practical consequences follow. Overparameterization is safe when it comes with appropriate regularization, explicit or implicit. Stochastic gradient descent\index{stochastic gradient descent} from small initialization is an implicit regularizer that approximates the minimum norm\index{minimum norm} solution in linear models, so modern training sits on the right side of the peak only because the models are very large. Early stopping\index{early stopping} and weight decay\index{weight decay} move the risk curve toward the ridge curve and can remove the peak. And when compute is limited, a smaller model with a well tuned prior can match a larger interpolating model, a point that matters for deployment.
+
+\section{Epoch wise and sample wise double descent}
+
+Double descent\index{double descent} also appears as a function of training time and of sample size. With a fixed model, test error can rise and then fall again as training proceeds, because the effective complexity of the fitted function grows with training time. With a fixed model size near the interpolation threshold\index{interpolation threshold}, adding data can temporarily hurt when $n<p$ just below the interpolation threshold, since it moves the problem toward $n=p$. The sample wise effect disappears under optimal regularization, consistent with the Bayesian account: the posterior mean under a correct prior cannot be improved by discarding data.
+
+\subsection*{Toward AGI}
+
+General models are heavily overparameterized, and classical theory predicted that such models would fail. Double descent explains why they do not, and the Bayesian reading explains it without appeal to mystery: the implicit prior does the regularizing.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Minimum norm interpolators show a risk peak at the interpolation threshold.
+\item Optimally regularized Bayes estimators remove the peak.
+\item Bayesian Occam's razor survives overparameterization through shrinkage.
+\item Implicit regularization of SGD explains why large interpolating models generalize.
+\end{itemize}
+
+\section*{Notes and further reading}
+Double descent was named by \citet{belkin2019} and analyzed precisely by \citet{hastie2022}. Our Bayesian account is \citet{ps2025dd}.
+
+\begin{exercises}
+\item For minimum norm least squares with $p>n+1$, rows of $X$ independent $\N(0,I_p)$ and $\|\beta\|^2=r^2$, show that $\E\|\hat\beta-\beta\|^2=r^2(1-n/p)+\sigma^2n/(p-n-1)$, using the rotational invariance of the projection $X^+X$ for the bias and the mean of the inverse Wishart matrix $(XX^\top)^{-1}$ for the variance, and deduce the second branch of \eqref{eq:ddrisk}.
+\item Show that minimum norm least squares is the limit of ridge regression as $\lambda\to0$.
+\item Repeat the experiment of Figure~\ref{fig:dd} with the ridge penalty fixed at one or more small positive values, such as $0.01$ and $0.1$, and measure how the peak changes.
+\item Show that the Bayes risk of the posterior mean is nonincreasing in the amount of data when the prior is correct.
+\item Place a horseshoe prior on the outer weights of the random features model and compute the posterior mean by Gibbs sampling on its normal scale mixture representation. Plot its test error against $p$.
+\end{exercises}

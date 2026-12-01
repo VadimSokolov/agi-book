@@ -1,0 +1,64 @@
+% KDP wrapped paperback cover (matte red, full width painting band) for AGI: Algorithms, Learning and Architectures
+% Trim 7 x 10 in, white paper, no bleed interior. The page count is a parameter: spine = pages x 0.002252 in.
+% Full cover = 0.125 + 7 + spine + 7 + 0.125 in wide (14.25 in + spine), 10.25 in high (0.125 in bleed).
+% Build with the page count of the print interior, twice:
+%   pdflatex "\def\InteriorPages{540}\input{cover}"
+% Without the definition the default below (540) is used. Spine text is printed only when pages > 79 (KDP rule).
+% The band creation_wide.png spans the full front panel plus bleed at its own aspect ratio. The KDP barcode area
+% (2 x 1.2 in, bottom right of the back cover) is left clear.
+\providecommand\InteriorPages{540}
+\documentclass{article}
+\usepackage{tikz,graphicx,xcolor}
+\pgfmathsetmacro\Spine{\InteriorPages*0.002252}
+\pgfmathsetmacro\W{14.25+\Spine}
+\pgfmathsetmacro\SpL{7.125}
+\pgfmathsetmacro\SpR{7.125+\Spine}
+\pgfmathsetmacro\FrC{7.125+\Spine+3.5}
+\pgfmathsetmacro\SpineC{7.125+\Spine/2}
+\pgfmathsetmacro\SpineBig{min(30,(\Spine-0.2)*72*0.8)}
+\pgfmathsetmacro\SpineSmall{min(14,\SpineBig*14/30)}
+\pgfmathsetmacro\BandW{7.125}
+\pgfmathsetmacro\BandH{7.125*1902/3264}
+\usepackage[paperwidth=\W in,paperheight=10.25in,margin=0in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[scaled]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\pagestyle{empty}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\uchyph=0
+\definecolor{coverred}{HTML}{A3151B}
+\definecolor{softwhite}{HTML}{FFFFFF}
+\begin{document}
+\noindent\begin{tikzpicture}[x=1in,y=1in,remember picture,overlay]
+  \begin{scope}[shift={(current page.south west)}]
+  \fill[coverred] (0,0) rectangle (\W,10.25);
+  % ---------------- FRONT
+  \node[anchor=south west,inner sep=0] at (\SpR,2.9) {\includegraphics[width=\BandW in]{creation_wide.png}};
+  \node[anchor=center,text=softwhite] at (\FrC,8.85) {\fontsize{135}{135}\selectfont\bfseries AGI};
+  \node[anchor=center,text=softwhite] at (\FrC,7.85) {\fontsize{21}{25}\selectfont\bfseries Algorithms, Learning and Architectures};
+  \node[anchor=center,text=softwhite] at (\FrC,1.3) {\fontsize{27}{31}\selectfont\bfseries Nick Polson\hspace{0.6in}Vadim Sokolov};
+  % ---------------- SPINE
+  \ifnum\InteriorPages>79
+  \node[rotate=-90,anchor=center,text=softwhite] at (\SpineC,5.125)
+    {\fontsize{\SpineBig}{\SpineBig}\selectfont\bfseries AGI\hspace{0.35in}\fontsize{\SpineSmall}{\SpineSmall}\selectfont Algorithms, Learning and Architectures\hspace{0.5in}Polson\hspace{0.18in}Sokolov};
+  \fi
+  % ---------------- BACK
+  \node[anchor=north west,text width=5.6in,text=softwhite,align=left] at (0.875,9.3) {%
+    {\fontsize{21}{25}\selectfont\bfseries Algorithms, learning and architectures:\\ the mathematics of artificial general intelligence.\par}
+    \vspace{0.24in}
+    {\fontsize{11.6}{15.8}\selectfont
+    What would it take for a machine to be good at many things and not at one? This book gives a precise answer. The ideal general agent is Bayes rule joined to a Bellman recursion: it keeps a posterior over models of its world and plans against that posterior. Everything else is approximation, and the approximations are the subject of the book, which is also a summary of three decades of research by its authors on algorithms, Bayes and optimization.\par\vspace{0.12in}
+    Many of today's architectures turn out to be classical statistical estimators at a new scale: attention is a kernel smoother with a learned kernel, a mixture of experts is a gated mixture of regressions, a Kolmogorov GAM network is an additive model on a universal embedding, and a prior fitted network is an amortized posterior. Topics include shrinkage priors, proximal algorithms, P\'olya Gamma augmentation, scale mixture EM, generative Bayesian computation, adversarial networks, diffusion models, transformers, language models and mixtures of experts.\par\vspace{0.12in}
+    Reinforcement learning is developed from the Bellman equation through Q learning and policy gradients to AlphaZero for chess and Go, with complete worked examples. Later chapters treat learning from human feedback, human verification, rewards that can be verified, recursive self improvement, and the artificial general engineer that designs physical products. More than 200 figures, computed from Python code supplied with the book, illustrate the ideas.\par}
+    \vspace{0.3in}
+    {\fontsize{11.6}{15.8}\selectfont\bfseries Nick Polson\par}
+    {\fontsize{10.4}{14}\selectfont Robert Law Jr.\ Professor of Econometrics and Statistics, Booth School of Business, University of Chicago.\par}
+    \vspace{0.08in}
+    {\fontsize{11.6}{15.8}\selectfont\bfseries Vadim Sokolov\par}
+    {\fontsize{10.4}{14}\selectfont Associate Professor of Systems Engineering and Operations Research, George Mason University.\par}
+  };
+  % KDP barcode area (bottom right of back cover) left clear
+  \end{scope}
+\end{tikzpicture}
+\end{document}

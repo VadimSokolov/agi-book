@@ -1,0 +1,103 @@
+\chapter{Glossary}\label{app:glossary}
+
+\newcommand{\gl}[2]{\par\noindent\hangindent=1.2em\textsc{#1}.\enspace #2\par\smallskip}
+
+\gl{Acquisition function}{In Bayesian optimization, a cheap function of the posterior that scores candidate evaluation points, such as expected improvement or an upper confidence bound (Chapter~\ref{ch:bo}).}
+\gl{Actor critic}{A reinforcement learning method with a learned policy (the actor) and a learned value function (the critic) whose value estimates guide the policy update, often through a temporal difference error (Chapter~\ref{ch:rl}).}
+\gl{ADMM}{Alternating direction method of multipliers; splits an objective into parts handled by separate proximal steps coupled through dual variables (Chapter~\ref{ch:proximal}).}
+\gl{AGE}{Artificial general engineer; an AI system meant to take a physical product from concept through design, simulation and manufacturing (Chapter~\ref{ch:age}).}
+\gl{AGI}{Artificial general intelligence; a system that performs well across many environments and not in one. Formally, following Legg and Hutter, a policy with high expected reward averaged over environments under a prior that favors simple ones (Chapter~\ref{ch:agi}).}
+\gl{AIXI}{The Bayes optimal agent for the universal prior: a mixture over all computable environments combined with expectimax planning. Not computable; a specification and not an algorithm (Chapter~\ref{ch:agi}).}
+\gl{AlphaZero}{A game playing system that combines a policy and value network with Monte Carlo tree search and learns by self play from the rules alone (Chapter~\ref{ch:alphazero}).}
+\gl{Amortized inference}{Training a network once so that inference for any new data set is a single forward pass; examples are GBC, prior fitted networks and variational autoencoders.}
+\gl{Attention}{A weighted average of value vectors with softmax weights computed from query key similarities; a Nadaraya Watson smoother with a learned kernel (Chapter~\ref{ch:transformers}).}
+\gl{Bandit}{A sequential decision problem in which an agent repeatedly chooses among actions with unknown reward distributions; the basic exploration and exploitation problem (Chapter~\ref{ch:go}).}
+\gl{Bayes action}{The action that maximizes posterior expected utility.}
+\gl{Bayes factor}{The ratio of marginal likelihoods of two models; also an e value for a simple null (Chapter~\ref{ch:evalues}).}
+\gl{Bellman equation}{The fixed point equation satisfied by the optimal value function of a sequential decision problem (Chapter~\ref{ch:dp}).}
+\gl{Bellman operator}{The map that sends a value function to its one step lookahead; the optimality operator is a contraction with modulus equal to the discount factor, whose fixed point is the optimal value function (Chapter~\ref{ch:rl}).}
+\gl{Bradley Terry model}{A logistic model for pairwise comparisons in which the probability that one item beats another depends on the difference of their latent strengths; the model behind Elo ratings and reward models.}
+\gl{Check loss}{The asymmetric absolute loss $\rho_\tau(u)=u(\tau-\mathbb{1}\{u<0\})$ whose minimizer is the $\tau$ quantile.}
+\gl{Conformal prediction}{A method that turns any predictor into prediction sets with guaranteed marginal coverage under exchangeability (Chapter~\ref{ch:ppi}).}
+\gl{Credible interval}{An interval with a stated posterior probability of containing the parameter.}
+\gl{Cross entropy}{The expected negative log probability of outcomes from one distribution under another; the training loss of classifiers and language models.}
+\gl{Data augmentation}{Introducing latent variables so that a model becomes conditionally simple, typically Gaussian (Chapter~\ref{ch:augmentation}).}
+\gl{Diffusion model}{A generative model that learns to reverse a gradual noising process by estimating scores (Chapter~\ref{ch:diffusion}).}
+\gl{Double descent}{The rise and second fall of test error as model size passes the interpolation threshold (Chapter~\ref{ch:doubledescent}).}
+\gl{Dropout}{Randomly zeroing units during training; induces a spike and slab distribution on effective weights (Chapter~\ref{ch:dlbayes}).}
+\gl{E value}{A nonnegative statistic with expectation at most one under the null. An e process, whose value at any stopping time is an e value (a running Bayes factor, for example), is safe under optional stopping (Chapter~\ref{ch:evalues}).}
+\gl{ELBO}{Evidence lower bound; the objective of variational inference (Chapter~\ref{ch:vi}).}
+\gl{EM algorithm}{Expectation maximization; alternates between expected complete data log likelihood and its maximization, a minorize maximize method.}
+\gl{Empirical Bayes}{Estimating prior hyperparameters from the data, then using the resulting posterior.}
+\gl{Expected improvement}{The expected amount by which an evaluation improves on the best value found so far.}
+\gl{False pass rate}{The probability that a verifier accepts a wrong answer (Chapter~\ref{ch:verify}).}
+\gl{FISTA}{Fast iterative shrinkage thresholding algorithm; proximal gradient with Nesterov acceleration.}
+\gl{Gaussian process}{A distribution over functions whose finite dimensional marginals are multivariate normal (Chapter~\ref{ch:gp}).}
+\gl{GBC}{Generative Bayesian computation; learning a map from noise and data to posterior draws by quantile regression on simulations (Chapter~\ref{ch:gbc}).}
+\gl{Gibbs sampler}{An MCMC method that updates blocks of variables from their full conditional distributions.}
+\gl{Graph neural network}{A network that updates node representations by aggregating messages from neighbors (Chapter~\ref{ch:graph}).}
+\gl{Hierarchical model}{A model in which parameters are themselves drawn from distributions with hyperparameters, inducing shrinkage.}
+\gl{Hopfield network}{An associative memory that stores patterns as energy minima; its modern form is attention (Chapter~\ref{ch:hopfield}).}
+\gl{Horseshoe prior}{A global local shrinkage prior with half Cauchy local scales; strong shrinkage of noise, little shrinkage of signals.}
+\gl{Human verification}{The use of people to decide whether an output is correct, as distinct from which output they prefer; characterized by a sensitivity and a false pass rate (Chapter~\ref{ch:verify}).}
+\gl{ICA}{Independent component analysis; recovering independent non Gaussian sources from linear mixtures (Chapter~\ref{ch:ica}).}
+\gl{ICE curve}{Individual conditional expectation; a model's prediction for one observation as one feature varies (Chapter~\ref{ch:ice}).}
+\gl{In context learning}{A model's ability to adapt its predictions to examples given in its input, without weight updates.}
+\gl{Kelly criterion}{The betting fraction that maximizes the expected logarithm of wealth.}
+\gl{Kernel}{A similarity function, positive semidefinite when it is the covariance of a Gaussian process; also the weighting of a smoother.}
+\gl{KGAM}{Kolmogorov GAM network; a fixed universal embedding followed by an additive model in the embedded coordinates (Chapter~\ref{ch:kgam}).}
+\gl{KL divergence}{Kullback Leibler divergence; $\mathrm{KL}(p\,\|\,q)=\E_p[\log(p/q)]$ for densities with a common reference measure, nonnegative and asymmetric.}
+\gl{Langevin dynamics}{A diffusion whose stationary distribution is a target density; discretized as a gradient step plus noise.}
+\gl{Lasso}{Least squares with an $\ell_1$ penalty; the posterior mode under a Laplace prior.}
+\gl{Learning rate}{The step size of a gradient method; in SGD it also sets the effective temperature.}
+\gl{Marginal likelihood}{The probability of the data averaged over the prior; the evidence for a model.}
+\gl{Maximization bias}{The upward bias of the maximum of several noisy estimates; choosing with one sample and evaluating with another removes the upward selection effect, but can underestimate the optimal value when the chosen action is suboptimal (Chapter~\ref{ch:rl}).}
+\gl{MCMC}{Markov chain Monte Carlo; sampling from a distribution by simulating a Markov chain that has it as stationary distribution.}
+\gl{MCTS}{Monte Carlo tree search; building a search tree by simulations guided by bandit rules.}
+\gl{Mixture of experts}{A model that weights or routes each input through a gate to one or a few specialized subnetworks (Chapter~\ref{ch:moe}).}
+\gl{Model collapse}{The loss of variance, tails first, in a model trained repeatedly on its own output (Chapter~\ref{ch:rsi}).}
+\gl{Moreau envelope}{The value of the proximal problem; a smooth approximation of a convex function.}
+\gl{Nadaraya Watson estimator}{A kernel weighted average of responses; the statistical form of attention.}
+\gl{Nesterov acceleration}{Gradient steps from an extrapolated point that improve convergence from $O(1/k)$ to $O(1/k^2)$.}
+\gl{Neural operator}{A network whose layers combine learned integral operators with pointwise nonlinearities, mapping functions to functions; used as a surrogate for a differential equation solver (Chapter~\ref{ch:age}).}
+\gl{Particle filter}{A sequential Monte Carlo method that propagates, weights and resamples draws of a latent state.}
+\gl{Particle learning}{A particle method that tracks sufficient statistics and regenerates static parameters to avoid degeneracy (Chapter~\ref{ch:particle}).}
+\gl{Perplexity}{The exponential of the average negative log likelihood per token.}
+\gl{Policy gradient}{The gradient of expected return with respect to the parameters of a policy, an expectation of scores weighted by returns (Chapter~\ref{ch:rl}).}
+\gl{Pólya Gamma distribution}{An infinite convolution of gammas that makes logistic likelihoods conditionally Gaussian.}
+\gl{Posterior predictive}{The distribution of future data given observed data, averaged over the posterior.}
+\gl{Posterior sampling}{Acting optimally for one model drawn from the posterior; Thompson sampling extended to Markov decision processes (Chapter~\ref{ch:agi}).}
+\gl{Prediction powered inference}{Valid inference that combines model predictions on unlabeled data with a bias correction from labeled data.}
+\gl{Prior fitted network}{A transformer trained on synthetic tasks from a prior to output posterior predictive distributions (Chapter~\ref{ch:tabpfn}).}
+\gl{Propensity score}{The probability of treatment given covariates (Chapter~\ref{ch:causal}).}
+\gl{Proximal operator}{The minimizer of a function plus a squared distance to a point; a MAP denoiser under Gaussian noise.}
+\gl{PUCT}{The selection rule of AlphaZero's search, adding a prior weighted exploration bonus to action values.}
+\gl{Q learning}{Stochastic approximation of the Bellman equation for action values.}
+\gl{Quantile network}{A network that outputs conditional quantiles as a function of the input and the quantile level.}
+\gl{Recursive self improvement}{A loop in which a system's output includes an improved version of the system. In a fixed world with an exact evaluator it is policy iteration; its speed and direction are governed by the verifier inside the loop (Chapter~\ref{ch:rsi}).}
+\gl{Regret}{The shortfall in expected reward of a sequential policy relative to a benchmark such as always playing the action with the highest mean reward (Chapter~\ref{ch:go}).}
+\gl{Retrograde analysis}{Backward induction from terminal positions to compute exact game values (Chapter~\ref{ch:endgame}).}
+\gl{Reward hacking}{The tendency of a policy trained against a fallible reward or verifier to find outputs that score well without being correct (Chapter~\ref{ch:verify}).}
+\gl{RLHF}{Reinforcement learning from human feedback; fitting a reward model to preferences and optimizing a policy against it (Chapter~\ref{ch:rlhf}).}
+\gl{SARSA}{The on policy counterpart of Q learning, which evaluates the action actually taken next and not the best one (Chapter~\ref{ch:rl}).}
+\gl{Scale mixture}{A random variable written as a normal with random variance.}
+\gl{Score}{The gradient of a log density.}
+\gl{Self play}{Learning a game by playing against oneself.}
+\gl{SGD}{Stochastic gradient descent; gradient steps computed on random minibatches.}
+\gl{Shapley value}{The average marginal contribution of a feature over all orders in which features are added.}
+\gl{SM EM}{Scale mixture EM; an optimizer whose latent weights replace the learning rate (Chapter~\ref{ch:fastcompute}).}
+\gl{Spike and slab prior}{A mixture of a point mass at zero and a continuous distribution, used for variable selection.}
+\gl{State space model}{A model with a latent state evolving over time and observations depending on it (Chapter~\ref{ch:rnn}).}
+\gl{Temperature}{The divisor of logits before a softmax, or of energy in a Boltzmann distribution.}
+\gl{Thompson sampling}{Acting optimally for a single draw from the posterior.}
+\gl{Transformer}{A network built from attention and feedforward layers with residual connections.}
+\gl{Tweedie's formula}{The posterior mean under additive Gaussian noise with zero mean and known variance equals the observation plus the noise variance times the score of the marginal density.}
+\gl{UCB}{Upper confidence bound; choosing the action with the largest optimistic estimate.}
+\gl{Universal intelligence}{The Legg and Hutter measure of an agent: expected reward summed over all computable environments with weights that decrease in their description length (Chapter~\ref{ch:agi}).}
+\gl{Value function}{The expected cumulative return from a state under a policy, discounted where applicable.}
+\gl{Variational inference}{Approximating a posterior by the closest member of a tractable family.}
+\gl{Verifiable reward}{A reward computed by a program that checks the output, such as a proof kernel, a test suite or a simulator, and not by a person (Chapter~\ref{ch:verify}).}
+\gl{Verifier}{Any procedure that decides whether an output is correct; characterized by its sensitivity, its false pass rate and its cost (Chapter~\ref{ch:verify}).}
+\gl{Vertical likelihood}{Representing the marginal likelihood as an integral of prior mass over likelihood levels (Chapter~\ref{ch:vertical}).}
+\gl{Weighted Bayesian bootstrap}{Posterior sampling by solving optimization problems with random weights (Chapter~\ref{ch:wbb}).}
+\gl{Zipf's law}{The empirical regularity that the frequency of the $r$th most common word is proportional to $1/r$.}

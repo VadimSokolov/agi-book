@@ -1,0 +1,90 @@
+\chapter{Generative Bayesian Computation}\label{ch:gbc}
+
+\section{From densities to generators}
+
+Classical Bayesian computation targets the posterior density $p(\theta\mid y)$ and often draws from it by MCMC. Generative AI takes a different route: it learns a map from simple noise to samples. A diffusion model\index{diffusion model} maps Gaussian noise to images; a language model\index{language model} maps uniform random numbers, through its sampling procedure, to text. In \citet{ps2025gbc} we asked what the generative approach offers Bayesian inference. The answer is generative Bayesian computation\index{generative Bayesian computation} (GBC): learn a deterministic map
+\begin{equation}\label{eq:gbcmap}
+\theta = G(y, u), \qquad u\sim U(0,1)^k,
+\end{equation}
+where $k$ is the dimension of the noise vector, and such that, for each data set $y$, the distribution of $G(y,u)$ is the posterior $p(\theta\mid y)$. Once $G$ is trained, posterior sampling for any new data set costs one forward pass per draw. No likelihood evaluations are required at inference time, and none are required at training time either: training uses only simulations from the joint distribution $p(\theta)p(y\mid\theta)$.
+
+\section{The quantile function as a generator}
+
+In one dimension the ideal generator is the inverse cumulative distribution function. If $F_{\theta\mid y}$ is the posterior distribution function, then $\theta=F^{-1}_{\theta\mid y}(u)$, with the generalized inverse $F^{-1}_{\theta\mid y}(u)=\inf\{t:F_{\theta\mid y}(t)\ge u\}$ (which fixes the convention at atoms and gaps) and $u$ uniform, has exactly the posterior distribution. Quantiles are learnable by minimizing the check loss\index{check loss} of \citet{koenker1978},
+\begin{equation}
+\rho_\tau(u) = u\big(\tau - \mathbb{1}\{u<0\}\big),
+\end{equation}
+where $u\in\mathbb{R}$ is a residual, shown in Figure~\ref{fig:check}. The population minimizer of $\E[\rho_\tau(\theta - q(y))]$ over functions $q$ is a conditional $\tau$ quantile of $\theta$ given $y$, assuming $\E|\theta|<\infty$ (Proposition~\ref{prop:gbcloss}). Since we can simulate pairs $(\theta_i,y_i)$ from the joint model, we can fit $q$ by minimizing the empirical check loss\index{check loss}, and the fitted function evaluated at the observed data is a posterior quantile.
+
+\fig{ch13_check}{The check loss $\rho_\tau$ for three quantile levels. Minimizing its expected value over a constant gives the $\tau$ quantile.}{fig:check}
+
+GBC makes $\tau$ an input. A single network $G_\phi(y,\tau)$, a \emph{quantile network}, is trained on triples $(\theta_i,y_i,\tau_i)$ with each $\tau_i$ drawn uniformly and independently of the simulated pair, minimizing
+\begin{equation}\label{eq:gbcloss}
+\frac1N\sum_{i=1}^N\rho_{\tau_i}\big(\theta_i - G_\phi(y_i,\tau_i)\big).
+\end{equation}
+This is the implicit quantile idea of \citet{dabney2018} transplanted from distributional reinforcement learning to Bayesian inference. Deep ReLU\index{ReLU} networks are well suited to the task because they are piecewise linear in $\tau$, monotonicity can be imposed by construction, and their approximation theory for quantile regression is well developed \citep{padilla2022}.
+
+\section{Quantile networks in action}
+
+Figure~\ref{fig:quantiles} fits five quantile levels of a heteroskedastic, heavy tailed regression, $y=\sin2\pi x+(0.2+0.5x)\,t_5$, with $x$ uniform on $(0,1)$ and an independent Student $t$ draw with five degrees of freedom, using a random Fourier feature network trained by Adam\index{Adam} on the check loss\index{check loss}, with a separate fit for each level. The fitted quantiles (solid) follow the true conditional quantiles (dotted) closely, including the widening spread as $x$ grows. A single mean regression would miss all of this structure.
+
+\fig{ch13_quantiles}{Quantile regression with a random feature network. Solid lines are fitted, dotted lines the true conditional quantiles.}{fig:quantiles}
+
+\section{GBC for a normal mean}
+
+The simplest test case is the normal mean with $\theta\sim\N(0,1)$ and ten independent observations $y_i\mid\theta\sim\N(\theta,1)$. The sufficient statistic is $\bar y$ and the posterior is $\N(10\bar y/11,1/11)$. We simulate $20{,}000$ pairs $(\theta,\bar y)$, fit a linear quantile regression of $\theta$ on $\bar y$ at 25 levels of $\tau$, and evaluate at $\bar y=0.8$. Figure~\ref{fig:gbcnormal} shows that the learned quantile function matches the exact posterior quantile function, and Figure~\ref{fig:gbcdraws} shows posterior draws produced by feeding uniform random numbers on $(0.02,0.98)$, the range of the fitted levels, through the interpolated quantile function.
+
+\fig{ch13_gbc_normal}{GBC learns the posterior quantile function for a normal mean from simulations alone.}{fig:gbcnormal}
+
+\fig{ch13_gbc_draws}{Posterior draws $\theta=\hat F^{-1}(U)$ from the learned quantile function, against the exact posterior density, with $U$ uniform on $(0.02,0.98)$.}{fig:gbcdraws}
+
+\input{chapters/x/gbc}
+
+\section{GBC versus ABC}
+
+Approximate Bayesian computation\index{approximate Bayesian computation} (ABC) also uses only simulations. Rejection ABC keeps the simulated $\theta$ whose data are close to the observed data. When the data are discrete and the summary is exact, ABC with exact matching is exact, but the acceptance rate can be tiny. GBC uses every simulation, because it regresses rather than rejects. Figure~\ref{fig:gbcpoisson} compares the two for a Poisson rate with a uniform prior on $(0,10)$ and five independent observations summing to 21. Of $40{,}000$ simulations, rejection ABC keeps only those with an exact match. The GBC quantiles, from a regression on the sum and its square root, sit on the exact posterior, the Gamma$(22,5)$ density (rate 5) truncated to $(0,10)$, where the truncation is negligible.
+
+\fig{ch13_gbc_poisson}{A Poisson rate. The histogram is exact match rejection ABC; vertical lines are GBC quantiles at five levels; the curve is the exact posterior.}{fig:gbcpoisson}
+
+The general principle is that ABC estimates a conditional distribution by local averaging in data space, which suffers from the curse of dimensionality\index{curse of dimensionality} in the dimension of the summary statistics, while GBC estimates it by regression, which can exploit smoothness and low dimensional structure. In \citet{ps2025gbc} we discuss summary statistics, including the posterior mean as a summary of the data, and present normalizing flows as an alternative way to define the deterministic map from noise to parameter.
+
+\section{Multivariate parameters}
+
+For a parameter vector $\theta=(\theta_1,\dots,\theta_k)$ the quantile approach extends by the chain rule. Learn the conditional quantile functions
+\begin{equation}
+\theta_1 = q_1(y,u_1), \quad \theta_2 = q_2(y,\theta_1,u_2), \quad\dots,
+\end{equation}
+up to $\theta_k = q_k(y,\theta_{1:k-1},u_k)$, each a univariate quantile network\index{quantile network} with the earlier coordinates as extra inputs. The composition is a triangular transport map from the uniform cube to the posterior, the Knothe Rosenblatt rearrangement. Alternatively, one can learn a map to a Gaussian latent space and use optimal transport. In the triangular construction the key computational fact is that each component is a regression with a scalar response, which is where the efficiency of the method comes from, echoing the lesson of Chapter~\ref{ch:kolmogorov}.
+
+\section{Why GBC is Bayesian}
+
+One might object that GBC is just supervised learning on simulated data. That is exactly the point. The joint distribution $p(\theta,y)=p(\theta)p(y\mid\theta)$ is the Bayesian model, and the population regression of $\theta$ on $y$ under this joint is the posterior. Every choice of prior changes the training distribution and therefore the learned map. The trained network is an amortized\index{amortized} posterior: it encodes the posterior for every possible data set at once. This makes GBC especially attractive when the same model must be fitted many times, for example in sequential decision problems (Chapter~\ref{ch:gbcmeu}), in spatial statistics with many locations, or in a production system that must deliver posteriors in milliseconds.
+
+There are also limits. The quality of the amortized\index{amortized} posterior depends on how well the training simulations cover the region of the observed data; a data set far from the simulations will receive an extrapolated and possibly poor posterior. Diagnostics such as simulation based calibration\index{simulation based calibration}, which checks that the rank of the true $\theta$ among posterior draws is uniform, are essential.
+
+\section{GBC as a unifying view of generative AI}
+
+The quantile network\index{quantile network} view applies beyond posterior inference. Any generative model is a map from noise to data, and any conditional generative model is a map from noise and a conditioning variable to data. A language model\index{language model}'s next token sampler draws $u$ uniform and returns the token whose cumulative probability interval contains $u$: it is the inverse distribution function of a categorical distribution. A diffusion model\index{diffusion model} is a learned transport (deterministic through its probability flow equation) from a Gaussian to the data distribution. GBC emphasizes that these maps are learned by regression with proper scoring rules, and that their outputs are calibrated only to the extent that the scoring rule and the training distribution are right.
+
+\subsection*{Toward AGI}
+
+A general agent cannot afford to run a Markov chain every time it needs a posterior. Generative Bayesian computation replaces the chain with a single learned map, so that inference becomes a forward pass. This amortization of Bayes rule is what makes the learning half of AGI fast enough to sit inside a planning loop.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Generative Bayesian computation learns a map from noise and data to posterior draws.
+\item Quantile networks trained with the check loss learn posterior quantile functions.
+\item Training needs only simulations from the joint model, never likelihood evaluations.
+\item The trained network is an amortized posterior for every data set at once.
+\end{itemize}
+
+\section*{Notes and further reading}
+GBC is developed in \citet{ps2025gbc}. The check loss is from \citet{koenker1978}, implicit quantile networks from \citet{dabney2018}, and theory for ReLU quantile regression in \citet{padilla2022}.
+
+\begin{exercises}
+\item Assume $\E|\theta|<\infty$. Show that $q$ minimizes $\E[\rho_\tau(\theta-q)]$ over constants if and only if $q$ is a $\tau$ quantile of $\theta$, that is, $\Prob(\theta<q)\le\tau\le\Prob(\theta\le q)$.
+\item Show that if $G_\phi(y,\tau)$ is continuous and strictly increasing in $\tau$ for each $y$ and $U$ is uniform, then on the range of $\tau\mapsto G_\phi(y,\tau)$ the distribution function of $G_\phi(y,U)$ is the inverse of that map.
+\item Repeat the normal mean experiment with a Cauchy prior on $\theta$. How well does a linear quantile regression in $\bar y$ do, and what features fix it?
+\item Implement simulation based calibration for the Poisson example: draw $(\theta,y)$ from the joint model, draw a sample from the fitted posterior at that $y$, and record the rank of the true $\theta$ among the sample draws. Check whether the GBC ranks are approximately uniform. Drawing the sample needs a quantile grid fine enough to interpolate, or a quantile network.
+\item Implement a two parameter GBC for the normal model with unknown mean and variance using the chain rule construction, and compare with the exact normal inverse gamma posterior. Choose and report a proper conjugate prior, and state the sample size and data summary used in the comparison.
+\end{exercises}

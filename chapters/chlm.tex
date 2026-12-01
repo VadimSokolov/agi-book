@@ -1,0 +1,68 @@
+\chapter{Language Models}\label{ch:lm}
+
+\input{figs/chlm_macros}
+
+\section{Predicting the next token}
+
+A language model\index{language model} assigns probabilities to sequences of tokens by the chain rule,
+\begin{equation}
+p(w_1,\dots,w_T) = \prod_{t=1}^T p(w_t\mid w_1,\dots,w_{t-1}),
+\end{equation}
+and is trained to maximize the log likelihood of a corpus, equivalently to minimize the cross entropy of its next token predictions. The quality of a model is reported as perplexity\index{perplexity}, the exponential of the average negative log likelihood per token on held out text, which can be read as the effective number of equally likely choices the model faces at each step. Everything that large language models\index{language model} do, from answering questions to writing code, is produced by repeatedly sampling or decoding from this conditional distribution. That such a simple objective yields such general capabilities is the central surprise of modern AI, and the statistical view helps explain both its power and its limits.
+
+\section{The statistics of text}
+
+Word frequencies in natural language follow Zipf's law\index{Zipf's law}: the frequency of the $r$th most common word is roughly proportional to $1/r$. Figure~\ref{fig:zipf} checks this on the source files of this book's chapters, \lmwords\ words with \lmvocab\ distinct words after removing inline mathematics, index entries and command names. The most common words are \lmtop. The log log plot is close to a line of slope minus one over three orders of magnitude, with the usual flattening at the top and the long tail of words used once. A heavy tailed vocabulary means that most words are rare, so a model must share statistical strength across words, which is the motivation for embeddings and for subword tokenization.
+
+\fig{chlm_zipf}{Word frequency against rank for the text of this book, with a Zipf line of slope minus one.}{fig:zipf}
+
+\section{From n grams to neural models}
+
+The classical language model\index{language model} is the $n$ gram model, which conditions only on the previous $n-1$ tokens and estimates probabilities from counts, with smoothing for unseen combinations. Its Bayesian form places a symmetric Dirichlet prior on each conditional distribution, giving additive smoothing; hierarchical Pitman Yor priors \citep{teh2006} give, under a particular approximation, the more refined interpolated Kneser Ney smoothing. Figure~\ref{fig:ngram} trains character level $n$ gram models with additive smoothing on 90 percent of the characters of this book and measures perplexity\index{perplexity} per character on the remaining 10 percent. Perplexity falls from \lmuni\ for a unigram model to a minimum of \lmbestppl\ at order \lmbestn, and then rises again, reaching \lmseven\ at order seven: longer contexts are more informative, but their counts become too sparse to estimate. This is the bias variance tradeoff of Chapter~\ref{ch:intro} in its purest form, and it is the reason $n$ gram models stalled. Neural language models mitigate the sparsity of separate count estimates by mapping contexts to continuous representations, so that similar contexts share statistical strength, and transformers\index{transformer} extend the context to thousands of tokens.
+
+\fig{chlm_ngram}{Held out perplexity per character for character $n$ gram models of increasing order, trained on this book.}{fig:ngram}
+
+\section{Sampling and temperature}
+
+Given the logits $z$ of the next token distribution, sampling at temperature\index{temperature} $\tau>0$ uses $p_\tau(w)\propto\exp(z_w/\tau)$. Figure~\ref{fig:temp} shows a ten token distribution at three temperatures. Low temperature sharpens the distribution toward the most likely token, and high temperature flattens it. Figure~\ref{fig:entropy} plots the entropy, which rises from near zero to the logarithm of the vocabulary size. When the largest logit is unique, greedy decoding is the zero temperature limit. Truncation methods remove the tail before sampling: top $k$ keeps the $k$ most likely tokens, and nucleus sampling \citep{holtzman2020} keeps the smallest set of most likely tokens whose total probability reaches a threshold $p$, renormalizing in both cases. From the point of view of Chapter~\ref{ch:optsim}, temperature is literally the temperature of a Boltzmann distribution\index{Boltzmann distribution} over tokens, and decoding is a choice between optimization and sampling.
+
+\fig{chlm_temperature}{A next token distribution at three temperatures.}{fig:temp}
+
+\fig{chlm_entropy}{Entropy of the next token distribution as a function of temperature.}{fig:entropy}
+
+\section{Why next token prediction is enough}
+
+There are several complementary explanations for why a model trained only to predict the next token acquires broad abilities.
+\begin{itemize}[itemsep=2pt]
+\item \emph{Compression.} Minimizing cross entropy is minimizing code length. A model that compresses text well must capture its regularities, including facts, grammar and reasoning patterns, because these regularities are what make text predictable.
+\item \emph{Implicit Bayesian inference.} Text is generated by authors with latent intentions, topics and styles. Predicting the next token well requires inferring these latent variables from the context, so a good language model performs approximate posterior inference over them. In context learning (Chapters~\ref{ch:transformers} and \ref{ch:tabpfn}) is this inference made visible.
+\item \emph{Scale.} Scaling laws (Chapter~\ref{ch:intro}) show smooth improvement in loss with parameters and data, and capabilities that depend on loss improve with it.
+\end{itemize}
+The same view clarifies the limits. A language model\index{language model} predicts what a typical author would write, not what is true; it inherits the errors and biases of its corpus; and its calibration on factual questions depends on how well its training data covered them. Producing reliable answers requires additional machinery: retrieval of sources, verification by computation, and alignment with human preferences, the subject of Chapter~\ref{ch:rlhf}.
+
+\section{Language models as decision makers}
+
+A deployed language model\index{language model} is an agent that chooses actions, tokens or tool calls, to maximize some notion of utility. Decoding by maximum probability is not the same as maximizing expected utility\index{expected utility}: the most likely continuation may be bland, wrong or unhelpful. Decision theoretic decoding chooses among sampled candidates the one with the highest expected utility under the model's predictive distribution, which is minimum Bayes risk decoding \citep{goel2000,kumar2004}. In practice its utility is a generic similarity between candidates, and a utility that reflects the user's goals remains open (Chapter~\ref{ch:open}). When a language model plays chess, writes proofs or controls tools, the search and planning ideas of Part V return: generate candidates with the language model as a policy prior, evaluate them with a value model or a verifier, and search. The combination of a learned prior with search and verification is the AlphaZero\index{AlphaZero} recipe, applied to language.
+
+\subsection*{Toward AGI}
+
+A language model is the nearest thing yet built to the mixture predictor of Proposition~\ref{prop:agiregret}: it predicts the next symbol under an implicit prior over the processes that generate text. Its excess log loss over the true process is the quantity that the proposition bounds for an exact mixture with $w_{\mu^\star}>0$; for a trained model no such bound is proved. What it lacks is the other half of (\ref{eq:agiline}), planning, and a verifier.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Language models factor sequence probabilities by the chain rule and minimize cross entropy.
+\item Word frequencies follow Zipf's law, so most words are rare.
+\item Count based models face a sharp bias variance tradeoff in context length.
+\item Temperature makes decoding a choice between optimization and sampling.
+\end{itemize}
+
+\section*{Notes and further reading}
+Scaling laws are in \citet{kaplan2020} and \citet{hoffmann2022}; the transformer in \citet{vaswani2017}. Alignment of language models with human preferences is the subject of Chapter~\ref{ch:rlhf}.
+
+\begin{exercises}
+\item Show that the perplexity of a uniform distribution over $V$ tokens is $V$ and that perplexity is the exponential of the cross entropy.
+\item Derive additive smoothing as the posterior mean of a multinomial with a symmetric Dirichlet prior.
+\item Fit the slope of the Zipf plot in Figure~\ref{fig:zipf} by maximum likelihood for a discrete power law, a distribution proportional to $r^{-\alpha}$ on ranks 1 through 1000, with each rank weighted by its observed token count.
+\item Repeat Figure~\ref{fig:ngram} with Kneser Ney smoothing or with interpolation between orders. Does the optimum order change?
+\item Implement minimum Bayes risk decoding for a toy model with five candidate outputs and a utility matrix, and compare it with greedy decoding.
+\end{exercises}

@@ -1,0 +1,85 @@
+\chapter{Stochastic Gradients and Langevin Dynamics}\label{ch:sgd}
+
+\section{Stochastic approximation}
+
+Training data sets are too large to evaluate the full gradient at every step. \citet{robbins1951} showed how to find the root of an increasing function observed with noise: step against an unbiased noisy estimate of it, with step sizes $\eta_t$ satisfying $\sum\eta_t=\infty$ and $\sum\eta_t^2<\infty$. Applied to the gradient of an average loss $\mathcal{L}(\theta)=\frac1n\sum_i\ell_i(\theta)$, with the estimate built from a random minibatch $B_t$, this is stochastic gradient descent\index{stochastic gradient descent}:
+\begin{equation}
+\theta_{t+1} = \theta_t - \eta_t\,\frac{1}{|B_t|}\sum_{i\in B_t}\nabla\ell_i(\theta_t).
+\end{equation}
+Each step costs $|B_t|$ gradient evaluations instead of $n$. For convex problems with bounded stochastic gradients on a bounded domain and suitably decreasing steps, the expected suboptimality of the suitably weighted averaged iterate decreases at rate $O(1/\sqrt t)$, or $O(1/t)$ under strong convexity; these rates are worse per iteration than full gradient descent but far better per unit of computation when $n$ is large.
+
+\section{Geometry of gradient paths}
+
+Figure~\ref{fig:sgdpaths} shows four optimizers on a quadratic with condition number about 8. With a small step, gradient descent moves smoothly but slowly along the valley. With a larger step it moves much faster while still contracting monotonically in both eigendirections. Stochastic gradients add noise that keeps the iterate jittering along the valley. Heavy ball momentum\index{momentum} builds velocity along the valley floor and spirals in with damped oscillations, far faster than gradient descent with the same small step. For a quadratic with eigenvalues in $[\mu,L]$, the optimal heavy ball parameters give the asymptotic contraction factor (the spectral radius of the iteration) $(\sqrt\kappa-1)/(\sqrt\kappa+1)$ with $\kappa=L/\mu$, compared with $(\kappa-1)/(\kappa+1)$ for the best fixed step gradient descent.
+
+\figw{ch10_paths}{Optimization paths on an ill conditioned quadratic: small and large step gradient descent, noisy stochastic gradients, and heavy ball momentum.}{fig:sgdpaths}{0.85}
+
+\section{Adaptive methods}
+
+Adam\index{Adam} \citep{kingma2015} keeps exponential moving averages of the gradient and its elementwise square,
+\begin{equation}
+m_t = \beta_1 m_{t-1} + (1-\beta_1)g_t, \qquad v_t = \beta_2 v_{t-1}+(1-\beta_2)g_t^2,
+\end{equation}
+where $g_t$ is the minibatch gradient, $m_0=v_0=0$, $\beta_1,\beta_2\in(0,1)$ and $\epsilon>0$, and updates $\theta_{t+1}=\theta_t-\eta\,\hat m_t/(\sqrt{\hat v_t}+\epsilon)$ with the bias corrected averages $\hat m_t=m_t/(1-\beta_1^t)$ and $\hat v_t=v_t/(1-\beta_2^t)$ for $t\ge1$. The division by $\sqrt{\hat v_t}$ is a diagonal preconditioner: coordinates with large typical gradients get a smaller effective learning rate $\eta/(\sqrt{\hat v_t}+\epsilon)$. AdamW decouples the weight decay\index{weight decay} from the adaptive step, shrinking $\theta_t$ by the factor $1-\eta\lambda$, where $\lambda>0$ is the decay coefficient, before subtracting the adaptive step; to first order in $\eta\lambda$ this is a proximal step for the ridge penalty in the language of Chapter~\ref{ch:proximal}. Our scale mixture EM\index{scale mixture EM} (SM EM) of Chapter~\ref{ch:fastcompute} can be viewed as a version of this idea in which the preconditioner comes from the latent variables of the model rather than from gradient statistics.
+
+\section{Learning rate schedules}
+
+In practice the learning rate\index{learning rate} is not fixed. Figure~\ref{fig:schedules} shows four common schedules. Step decay divides the rate by a constant at fixed epochs. Cosine decay \citep{loshchilov2017} follows half a cosine from the initial rate to zero. Linear warmup followed by cosine is standard for transformers\index{transformer}, because adaptive methods are unstable when the second moment estimates are still inaccurate in the first few hundred steps. The $1/\sqrt t$ schedule decays more slowly than the classical stochastic approximation choice $1/t$, which satisfies both conditions of \citet{robbins1951}. From the viewpoint of Chapter~\ref{ch:optsim}, a schedule is an annealing schedule: the learning rate sets the temperature\index{temperature} of the stationary distribution of SGD.
+
+\fig{ch10_schedules}{Learning rate schedules. Warmup protects adaptive methods early in training; decay lowers the effective temperature at the end.}{fig:schedules}
+
+\section{SGD as approximate Bayesian inference}
+
+For a constant learning rate\index{learning rate} $\eta$ and a quadratic loss near a minimum with Hessian $A$, SGD behaves like the Ornstein Uhlenbeck process
+\begin{equation}
+d\theta = -A\theta\,dt + \sqrt{\eta\,\Sigma}\,dW_t,
+\end{equation}
+where time is measured in units of the learning rate, so that $t$ advances by $\eta$ at each step, and $\Sigma$ is the covariance of the minibatch gradient noise. The stationary distribution is Gaussian with covariance $S$ solving $AS+SA=\eta\Sigma$. If the gradient noise is isotropic, $\Sigma=cI$, then $S=\tfrac{\eta c}{2}A^{-1}$, which has the shape of the posterior covariance. Near a well specified optimum, however, the Hessian approximates the Fisher information and the noise covariance is approximately proportional to it, with a constant $c$ that is inversely proportional to the batch size. Then $\Sigma=cA$ gives $S=\tfrac{\eta c}{2}I$, which is isotropic and does not have the shape of the posterior. Matching the posterior requires a preconditioner. If the update is $\theta\leftarrow\theta-\eta Pg$ with a fixed positive definite matrix $P$, the stationary equation becomes $PAS+SAP=\eta P\Sigma P$, and the choice $P=A^{-1}$ gives $S=\tfrac{\eta c}{2}A^{-1}$ again. For a loss that averages over $n$ observations the posterior covariance is $(nA)^{-1}$, which is matched when $\eta c/2=1/n$. \citet{mandt2017} used this analysis to show that constant step SGD with a tuned learning rate\index{learning rate} and preconditioner is approximate posterior sampling. This gives a Bayesian reading of why flat minima generalize: when the stationary spread follows $A^{-1}$, a wide basin has small $A$, so the stationary distribution is wide, and averaging over it is posterior averaging.
+
+\section{Langevin dynamics}
+
+To sample exactly rather than approximately, add the right amount of noise. The overdamped Langevin\index{Langevin} diffusion
+\begin{equation}
+d\theta = \tfrac12\nabla\log\pi(\theta)\,dt + dW_t
+\end{equation}
+has stationary distribution $\pi$. Discretizing with step $\eta$ gives the unadjusted Langevin\index{Langevin} algorithm, $\theta_{t+1}=\theta_t+\frac\eta2\nabla\log\pi(\theta_t)+\sqrt\eta\,\xi_t$ with $\xi_t$ independent standard normal. \citet{welling2011} replaced the full log likelihood gradient by a minibatch estimate scaled up by $n/|B|$, keeping the prior gradient, producing stochastic gradient Langevin dynamics\index{stochastic gradient Langevin dynamics} (SGLD). As the steps $\eta_t$ decrease, the injected noise, of variance $\eta_t$, dominates the minibatch noise, of variance of order $\eta_t^2$, and with $\sum\eta_t=\infty$ and $\sum\eta_t^2<\infty$ step weighted averages along the chain converge to posterior expectations under regularity conditions. Figure~\ref{fig:sgld} runs SGLD with a small fixed step on a Bayesian linear regression with 200 observations and minibatches of 20; the draws fill the exact posterior ellipses.
+
+\figw{ch10_sgld}{Stochastic gradient Langevin dynamics on a Bayesian linear regression. Points are SGLD draws; curves are exact posterior contours at Mahalanobis radii one and two.}{fig:sgld}{0.85}
+
+Underdamped Langevin\index{Langevin} dynamics adds a momentum\index{momentum} variable,
+\begin{equation}
+d\theta = v\,dt, \qquad dv = -\gamma v\,dt + \nabla\log\pi(\theta)\,dt + \sqrt{2\gamma}\,dW_t,
+\end{equation}
+where $\gamma>0$ is the friction, and a splitting discretization with a Metropolis correction is Hamiltonian Monte Carlo\index{Hamiltonian Monte Carlo} with partial momentum\index{momentum} refreshment. Removing the noise but keeping the friction recovers the heavy ball method. Momentum methods in optimization and Hamiltonian methods in sampling are therefore the same dynamics at different temperatures\index{temperature}.
+
+\section{Practical comparison}
+
+
+Figure~\ref{fig:momentum} in Chapter~\ref{ch:dlbayes} already showed momentum\index{momentum} accelerating training of a small network. The general lessons from experience are these. Plain SGD with momentum and a tuned schedule often generalizes slightly better than Adam\index{Adam} on vision problems; Adam is more robust to poor initial learning rates\index{learning rate} and is standard for transformers\index{transformer}. Large batches reduce gradient noise and therefore lower the effective temperature\index{temperature}, which can hurt generalization unless the learning rate is scaled up accordingly. And for convex problems with modest dimension, second order or latent variable methods such as scale mixture EM often beat first order methods by a wide margin.
+
+\section{Gradient noise and the edge of stability}
+
+An empirical finding of recent years is that full batch gradient descent on neural networks often operates at the ``edge of stability\index{edge of stability}'': the largest eigenvalue of the Hessian rises during training until it hovers near $2/\eta$, the threshold at which a quadratic would diverge, and the loss decreases nonmonotonically. The learning rate\index{learning rate} therefore controls the sharpness of the solution found, in addition to the speed. Even without minibatch noise, a larger learning rate selects flatter regions, the same qualitative conclusion as the stationary distribution picture. Understanding these dynamics quantitatively remains an active research area.
+
+\subsection*{Toward AGI}
+
+Every large model in use was trained by stochastic gradients. The view of this chapter, that constant step stochastic gradient descent samples from an approximate posterior, connects the practical learning rule of AGI to the Bayesian ideal and gives a reason to expect some posterior spread, and not a single point, from a network trained with noise.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Stochastic approximation trades accuracy per step for far cheaper steps.
+\item Momentum and adaptive preconditioning address ill conditioning in different ways.
+\item Constant step SGD, suitably preconditioned, samples from a stationary distribution shaped like a posterior.
+\item Adding calibrated noise turns gradient descent into Langevin posterior sampling.
+\end{itemize}
+
+\section*{Notes and further reading}
+Stochastic approximation begins with \citet{robbins1951}. Adam is from \citet{kingma2015} and cosine schedules from \citet{loshchilov2017}. SGD as approximate inference is analyzed in \citet{mandt2017}, and SGLD introduced in \citet{welling2011}. The edge of stability was documented by \citet{cohen2021}.
+
+\begin{exercises}
+\item For a one dimensional quadratic $\frac a2\theta^2$ with additive gradient noise of variance $\sigma^2$, compute the stationary variance of SGD with constant step $0<\eta<2/a$ and compare it with the posterior variance under a Gaussian likelihood with curvature $a$ and a flat prior.
+\item Derive the optimal heavy ball parameters for a quadratic with eigenvalues in $[\mu,L]$.
+\item Implement SGLD for logistic regression and compare its draws with the Pólya Gamma sampler of Chapter~\ref{ch:augmentation}.
+\item Show that the Adam update with $\epsilon=0$ is invariant to a positive diagonal rescaling of the gradients, while the SGD update is not. Why might this matter for transformers?
+\item Explain why linear warmup helps Adam in the first steps of training by analyzing the variance of the bias corrected $\hat v_t$ when $\beta_2$ is close to one.
+\end{exercises}

@@ -1,0 +1,63 @@
+\chapter{Interpretability: ICE Curves and Shapley Values}\label{ch:ice}
+
+\section{Opening the black box}
+
+A deep network, a boosted ensemble or a transformer\index{transformer} gives predictions without explanations. For decisions that affect people, explanations matter: a loan applicant, a patient or a regulator may need to know why a model decided as it did. Interpretability methods summarize how a fitted model depends on its inputs. The most useful ones are model agnostic: they treat the model as a function and probe it. This chapter describes three, the partial dependence plot, individual conditional expectation curves and Shapley values, and connects each to a statistical idea.
+
+\section{Partial dependence and ICE curves}
+
+For a fitted function $\hat f(x_S,x_C)$, where $x_S$ is a feature of interest and $x_C$ the remaining features, the partial dependence function averages out the others,
+\begin{equation}
+\bar f_S(x_S) = \frac1n\sum_{i=1}^n\hat f(x_S,x_{C,i}).
+\end{equation}
+Individual conditional expectation (ICE) curves \citep{goldstein2015} plot the summands separately, one curve $x_S\mapsto\hat f(x_S,x_{C,i})$ per observation. The partial dependence plot is the average of the ICE curves.
+
+Figure~\ref{fig:ice} shows why the individual curves matter. The model is $\sin x_1$ when $x_2>0$ and $0.5x_1$ when $x_2\le0$, plus a small effect of $x_3$. ICE curves colored by the sign of $x_2$ fall into two families with different shapes. The partial dependence curve, the average over all 1000 simulated observations, is a compromise that describes neither group. Whenever ICE curves are not parallel, the feature interacts with others, and the partial dependence plot alone is misleading.
+
+\fig{chice_ice}{ICE curves for 60 observations, colored by the sign of $x_2$, and the partial dependence curve. Nonparallel curves reveal an interaction.}{fig:ice}
+
+From a causal perspective, an ICE curve is a counterfactual prediction: what the model would predict for this individual if only $x_S$ were changed. When the features are correlated, such counterfactuals evaluate the model in regions with little or no data, where its behavior is extrapolation. Conditional versions of partial dependence, which average over the conditional distribution of $x_C$ given $x_S$, avoid this at the price of mixing the effect of $x_S$ with the effects of correlated features. The tension between these two choices mirrors the tension between causal and associational quantities, discussed in Chapter~\ref{ch:causal}.
+
+\section{Shapley values}
+
+Shapley values come from cooperative game theory \citep{shapley1953}. Players in a set $F$ form coalitions, a value function $v(S)$ gives the payoff of coalition $S$, and the Shapley value of player $j$ is its average marginal contribution over all orders in which players could join:
+\begin{equation}
+\phi_j = \sum_{S\subseteq F\setminus\{j\}}\frac{|S|!\,(|F|-|S|-1)!}{|F|!}\big(v(S\cup\{j\})-v(S)\big).
+\end{equation}
+It is the unique attribution satisfying efficiency (the values add up to $v(F)-v(\emptyset)$), symmetry, additivity and the null player property. \citet{lundberg2017} applied this to explain a prediction $\hat f(x)$: the players are the features, and $v(S)$ is the expected prediction given that the features in $S$ take their values for this observation. Computing it with the other features drawn from a background distribution, independently of $x_S$, as in our example, replaces this conditional expectation by a marginal one. The attributions then add up to the difference between this prediction and the average prediction.
+
+Figure~\ref{fig:shapley} computes exact Shapley values, by enumerating all subsets of the three features, for 150 predictions of the model above. The attributions for $x_1$ spread widely because $x_1$ drives the prediction; those for $x_2$ are concentrated near zero and pool both signs of $x_2$, because $x_2$ only switches between $\sin x_1$ and $0.5x_1$, which differ by at most about a third over the simulated range; those for $x_3$ are symmetric and wider, because $x_3$ enters linearly. Averaging absolute values gives a global importance ranking (Figure~\ref{fig:importance}).
+
+\fig{chice_shapley}{Exact Shapley attributions for 150 predictions of a three feature model.}{fig:shapley}
+
+\figw{chice_importance}{Global feature importance as mean absolute Shapley value.}{fig:importance}{0.85}
+
+Exact computation is exponential in the number of features. Practical methods sample orders or coalitions, exploit model structure (tree ensembles admit polynomial time algorithms), or approximate the value function by a linear model fitted to coalitions, which is the kernel SHAP estimator. The sampling methods are Monte Carlo approximations to an expectation over coalitions, kernel SHAP approximates the Shapley weighted least squares problem over sampled coalitions, and the tree algorithms are exact for their payoff.
+
+\section{A Bayesian perspective on explanation}
+
+Explanations of a fitted model inherit the uncertainty of the fit. A Bayesian treatment computes ICE curves and Shapley values for each posterior draw of the model, giving approximate credible bands for explanations. Such bands are wide where the data are sparse, which is precisely where explanations are most likely to be over interpreted. The weighted Bayesian bootstrap\index{weighted Bayesian bootstrap} (Chapter~\ref{ch:wbb}) offers a simple way to obtain them for any model that can be refitted.
+
+Explanations also depend on the background distribution, which plays the role of a prior over the features not being explained. Changing the background changes the attributions, sometimes substantially, so reporting it is as important as reporting a prior.
+\subsection*{Toward AGI}
+
+A system that cannot explain its predictions cannot be fully verified by the people who depend on it. Interpretability tools are verifiers for reasons in the sense of Chapter~\ref{ch:verify}, and like all verifiers they have error rates that should be known.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item ICE curves show individual counterfactual predictions; partial dependence averages them.
+\item Nonparallel ICE curves reveal interactions.
+\item Shapley values are the unique attribution satisfying efficiency, symmetry, additivity and the null player property for a given payoff.
+\item Explanations inherit model uncertainty and depend on the background distribution.
+\end{itemize}
+
+\section*{Notes and further reading}
+ICE curves are from \citet{goldstein2015}; Shapley values from \citet{shapley1953}; SHAP from \citet{lundberg2017}. The abbreviation ICE also denotes independent component estimation, a different subject; Bayesian methods for that problem using scale mixture\index{scale mixture} priors of the kind described in Chapter~\ref{ch:regularization} are developed in \citet{dattapolson2024ice}.
+
+\begin{exercises}
+\item Show that the partial dependence curve is the average of the ICE curves, and that if $\hat f$ is additive in $x_S$ all ICE curves are parallel.
+\item Verify the efficiency property of Shapley values for the three feature model by summing the attributions for one prediction.
+\item Show that for a linear model with independent features the Shapley value of feature $j$ is $\beta_j(x_j-\E x_j)$.
+\item Implement permutation sampling for Shapley values and plot the Monte Carlo error against the number of permutations, using the enumerated Shapley values for the same query and background as the reference.
+\item Compute ICE curves for each draw of a Bayesian model fitted by the weighted bootstrap and display credible bands.
+\end{exercises}

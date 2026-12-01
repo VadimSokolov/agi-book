@@ -1,0 +1,56 @@
+\chapter{A Guide to the Research}\label{app:guide}
+
+This appendix maps the research papers summarized in the book, and a few chapters that rest on no single paper, to the chapters where they are developed, grouped by theme. It is intended as a reading guide for anyone who wants to go from a chapter to the original sources, or from a paper to its place in the larger program.
+
+\newcommand{\theme}[1]{\par\medskip\noindent\textsc{#1}\par\nobreak\smallskip}
+\newcommand{\entry}[2]{\par\noindent\hangindent=1.2em #1\enspace{\small(#2)}\par}
+
+\theme{Priors, shrinkage and regularization}
+\entry{The horseshoe estimator and its density bounds, \citet{carvalho2010}; the half Cauchy prior for global scales, \citet{polsonscott2012halfcauchy}; lasso and horseshoe compared, \citet{bhadra2019}.}{Chapter~\ref{ch:regularization}, Theorem~\ref{thm:hsbounds}}
+\entry{From Tikhonov to the horseshoe, \citet{ps2019reg}; hierarchical duality between mixtures and penalties, \citet{polsonscott2016duality}; Bayesian $\ell_0$ regularization, \citet{polsonsun2019}.}{Chapters~\ref{ch:regularization} and \ref{ch:proximal}}
+
+\theme{Latent variables and data augmentation}
+\entry{Pólya Gamma augmentation for logistic models, \citet{psw2013pg}, with samplers in \citet{windle2014}.}{Chapter~\ref{ch:augmentation}, Theorems~\ref{thm:pglaplace} and \ref{thm:pgid}}
+\entry{Variance mean mixtures for general losses, \citet{polsonscott2013vmm}; the Bayesian support vector machine, \citet{polsonscott2011svm}.}{Chapter~\ref{ch:augmentation}}
+\entry{Bayesian independent component analysis by scale mixtures, \citet{dattapolson2024ice}.}{Chapter~\ref{ch:ica}}
+
+\theme{Fast algorithms and optimization}
+\entry{Scale mixture EM without learning rates, \citet{ps2026fast}.}{Chapter~\ref{ch:fastcompute}, Proposition~\ref{prop:smem}}
+\entry{Proximal algorithms in statistics, \citet{psw2015prox}.}{Chapter~\ref{ch:proximal}}
+\entry{Optimization by slice sampling, \citet{birgepolson2012}; maximum expected utility by MCMC, \citet{jjp2009meu}; MCMC maximum likelihood, \citet{jjp2007}; stochastic programs, \citet{ekin2014}.}{Chapter~\ref{ch:optsim}}
+\entry{Computational aspects of deep learning, \citet{ps2020comp}.}{Chapters~\ref{ch:dlbayes} and \ref{ch:sgd}}
+
+\theme{Counting, sampling and normalizing constants}
+\entry{Vertical likelihood Monte Carlo, \citet{polsonscott2014vertical}; split sampling for rare events, \citet{birgechangpolson2013}; counting N queens, \citet{ps2024queens}.}{Chapter~\ref{ch:vertical}}
+\entry{Random polynomial time sampling, \citet{applegate1990} and \citet{frieze1994}.}{Chapter~\ref{ch:vertical}}
+
+\theme{Sequential learning}
+\entry{Particle learning and smoothing, \citet{carvalho2010pl} and \citet{lopes2011}; general mixtures, \citet{carvalho2010mix}; Gaussian process design, \citet{gramacy2011}.}{Chapters~\ref{ch:particle} and \ref{ch:bo}, Proposition~\ref{prop:plexact}}
+
+\theme{Generative Bayesian computation}
+\entry{Generative AI for Bayesian computation, \citet{ps2025gbc}; maximum expected utility, \citet{prs2024meu}.}{Chapters~\ref{ch:gbc} and \ref{ch:gbcmeu}, Propositions~\ref{prop:gbcgen} and \ref{prop:gbcloss}}
+\entry{GAN, \citet{goodfellow2014}; AE GAN, \citet{makhzani2015}; VAE GAN, \citet{larsen2016}; and their GBC equivalents; quantile maps against a conditional GAN on a bimodal posterior.}{Chapter~\ref{ch:gan}, Propositions~\ref{prop:ganqmin}, \ref{prop:gancrps} and \ref{prop:parzen}}
+\entry{The weighted Bayesian bootstrap, \citet{npx2021}.}{Chapter~\ref{ch:wbb}}
+\entry{TabPFN, GBC and transformers as kernel smoothers, \citet{ps2026tabpfn}.}{Chapters~\ref{ch:transformers} and \ref{ch:tabpfn}, Propositions~\ref{prop:attnnw} and \ref{prop:depth}}
+
+\theme{Agents, feedback and verification}
+\entry{AGI as Bayes plus Bellman; reinforcement learning; human feedback and verification; recursive self improvement; the artificial general engineer.}{Chapters~\ref{ch:agi}, \ref{ch:rl}, \ref{ch:rlhf}, \ref{ch:verify}, \ref{ch:rsi} and \ref{ch:age}}
+
+\theme{Deep learning theory}
+\entry{Deep learning as a Bayesian hierarchical model, \citet{ps2017bayes}; a tutorial, \citet{ps2023tutorial}; two cultures, \citet{bhadra2021merging}.}{Chapter~\ref{ch:dlbayes}}
+\entry{Posterior concentration for sparse deep networks, \citet{polsonrockova2018}.}{Chapter~\ref{ch:dlbayes}}
+\entry{Bayesian double descent, \citet{ps2025dd}.}{Chapter~\ref{ch:doubledescent}, Proposition~\ref{prop:optridge}}
+\entry{Kolmogorov GAM networks, \citet{spolson2025kgam}.}{Chapters~\ref{ch:kolmogorov} and \ref{ch:kgam}}
+
+\theme{Games}
+\entry{Competing paradigms in chess AI and Plaskett's puzzle, \citet{maharaj2022chess}; Karpov's queen sacrifices, \citet{maharaj2021karpov}; the value of chess squares, \citet{gupta2023squares}.}{Chapters~\ref{ch:dp}, \ref{ch:alphazero} and \ref{ch:endgame}}
+
+\theme{Applications}
+\entry{Traffic flow, \citet{ps2017traffic}; spatiotemporal models and high frequency trading, \citet{dixon2019}.}{Chapter~\ref{ch:spatiotemporal}}
+\entry{Deep portfolios, \citet{heaton2017}; deep factor models, \citet{feng2024}; deep partial least squares, \citet{psx2022dpls}.}{Chapters~\ref{ch:dpls} and \ref{ch:finance}}
+\entry{Stochastic volatility, \citet{jpr1994}; jumps, \citet{ejp2003}.}{Chapters~\ref{ch:finance} and \ref{ch:vol}}
+\entry{Generative AI for validating physics laws, \citet{nps2025physics}.}{Chapter~\ref{ch:science}}
+\entry{Prediction powered inference with inverse probability weighting, \citet{datta2025ppi}.}{Chapter~\ref{ch:ppi}}
+
+\bigskip
+\noindent The textbook \citet{psbook2026} treats many of these topics at greater length for a course audience.

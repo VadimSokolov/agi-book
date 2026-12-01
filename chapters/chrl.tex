@@ -1,0 +1,225 @@
+\chapter{Reinforcement Learning and the Bellman Equation}\label{ch:rl}
+
+\section{The planning half of AGI}
+
+Chapter~\ref{ch:agi} reduced a general agent to two operations, Bayesian updating of a model of the world and a Bellman recursion that plans against it. Chapter~\ref{ch:dp} introduced the recursion by example, on a grid world. This chapter gives the theory. We prove that the Bellman operator\index{Bellman operator} is a contraction, which is the reason the exact dynamic programming algorithms of this part of the book converge. We prove the policy improvement theorem, which is the idea behind the self play training of AlphaZero. We state the convergence theorem for Q learning and explain the difference between learning on policy and off policy. We derive the policy gradient theorem, on which the training of language models by reinforcement is built. And we solve the entropy regularized problem in closed form, which links reinforcement learning to the exponential tilting of Chapter~\ref{ch:rlhf}.
+
+\section{Two Bellman equations}
+
+A Markov decision process\index{Markov decision process} has a finite set of states $s$, a finite set of actions $a$, transition probabilities $p(s'\mid s,a)$, bounded rewards $r(s,a)$ and a discount factor $\gamma\in[0,1)$. A policy $\pi(a\mid s)$ is a distribution over actions in each state. Its value function is the expected discounted return,
+\begin{equation}\label{eq:rlvalue}
+V^\pi(s)=\E_\pi\Big[\sum_{t=0}^\infty\gamma^tr(s_t,a_t)\mid s_0=s\Big].
+\end{equation}
+Conditioning on the first step gives the Bellman expectation equation,
+\begin{equation}\label{eq:rlbellpi}
+V^\pi(s)=\sum_a\pi(a\mid s)\Big\{r(s,a)+\gamma\sum_{s'}p(s'\mid s,a)V^\pi(s')\Big\},
+\end{equation}
+which is a linear system in $V^\pi$ with an affine right side. The optimal value function $V^\star(s)=\max_\pi V^\pi(s)$ satisfies the Bellman optimality equation\index{Bellman equation},
+\begin{equation}\label{eq:rlbellopt}
+V^\star(s)=\max_a\Big\{r(s,a)+\gamma\sum_{s'}p(s'\mid s,a)V^\star(s')\Big\},
+\end{equation}
+which is not linear, because of the maximum. \citet{bellman1957} called the idea behind (\ref{eq:rlbellopt}) the principle of optimality: whatever the first decision, the remaining decisions must be optimal for the state that results.
+
+It is convenient to write the right sides as operators on functions of the state. Let
+\begin{align}\label{eq:rlops}
+(T^\pi V)(s)&=\sum_a\pi(a\mid s)\big\{r(s,a)+\gamma\,\E[V(s')\mid s,a]\big\},\\
+(TV)(s)&=\max_a\big\{r(s,a)+\gamma\,\E[V(s')\mid s,a]\big\}.\nonumber
+\end{align}
+Then (\ref{eq:rlbellpi}) says $V^\pi=T^\pi V^\pi$ and (\ref{eq:rlbellopt}) says $V^\star=TV^\star$. Both value functions are fixed points.
+
+\section{The Bellman operator is a contraction}
+
+\begin{theorem}[Contraction]\label{thm:rlcontraction}
+For any bounded functions $U$ and $V$ on the state space,
+\begin{equation}\label{eq:rlcontr}
+\|TU-TV\|_\infty\le\gamma\|U-V\|_\infty
+\end{equation}
+and likewise $\|T^\pi U-T^\pi V\|_\infty\le\gamma\|U-V\|_\infty$.
+Consequently each operator has a unique fixed point, value iteration $V_{k+1}=TV_k$ converges to $V^\star$ from any start, and
+\begin{equation}\label{eq:rlrate}
+\|V_k-V^\star\|_\infty\le\gamma^k\|V_0-V^\star\|_\infty.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+For any two real functions $f$ and $g$ of the action, $|\max_af(a)-\max_ag(a)|\le\max_a|f(a)-g(a)|$. Apply this with $f(a)=r(s,a)+\gamma\E[U(s')\mid s,a]$ and $g$ the same with $V$. The rewards cancel, and
+\begin{align*}
+|(TU)(s)-(TV)(s)|&\le\gamma\max_a\big|\E[U(s')-V(s')\mid s,a]\big|\\
+&\le\gamma\|U-V\|_\infty.
+\end{align*}
+Taking the maximum over $s$ gives (\ref{eq:rlcontr}). The statement for $T^\pi$ is the same argument with the maximum replaced by an average under $\pi$. Existence and uniqueness of the fixed point, and convergence at the geometric rate, are the Banach fixed point theorem on the complete space of bounded functions with the supremum norm. For (\ref{eq:rlrate}), $\|V_k-V^\star\|_\infty=\|TV_{k-1}-TV^\star\|_\infty\le\gamma\|V_{k-1}-V^\star\|_\infty$, and iterate.
+\end{proof}
+
+Figure~\ref{fig:rlcontr} checks the theorem on a randomly generated process with 30 states and 4 actions. The error falls on a straight line on a log scale and stays under the bound $\gamma^k\|V_0-V^\star\|_\infty$. After ten sweeps the error has been multiplied by $0.00086$ when $\gamma=0.5$, against a bound of $0.5^{10}=0.00098$; by $0.102$ when $\gamma=0.8$, against $0.107$; and by $0.590$ when $\gamma=0.95$, against $0.599$. The bound is nearly tight. It also shows the price of patience: an agent that cares about the distant future, with $\gamma$ near one, faces a worst case guarantee of the order of $1/(1-\gamma)$ sweeps for each factor of $e$ in accuracy.
+
+\figw{chrl_contraction}{Value iteration on a random Markov decision process with 30 states and 4 actions. The error in the supremum norm contracts by a factor of at most $\gamma$ at each sweep, as Theorem~\ref{thm:rlcontraction} requires.}{fig:rlcontr}{0.85}
+
+A useful corollary bounds the loss from acting on an imperfect value function, which is the situation of every learned evaluator in this book.
+
+\begin{corollary}[Acting greedily on an approximate value]\label{cor:rlgreedy}
+Let $\hat V$ satisfy $\|\hat V-V^\star\|_\infty\le\epsilon$ and let $\pi$ be greedy with respect to $\hat V$. Then $\|V^\pi-V^\star\|_\infty\le 2\gamma\epsilon/(1-\gamma)$.
+\end{corollary}
+
+\begin{proof}
+Greedy means $T^\pi\hat V=T\hat V$. Then $\|V^\pi-V^\star\|\le\|T^\pi V^\pi-T^\pi\hat V\|+\|T\hat V-TV^\star\|\le\gamma\|V^\pi-\hat V\|+\gamma\epsilon\le\gamma\|V^\pi-V^\star\|+2\gamma\epsilon$, all norms being the supremum norm. Rearrange.
+\end{proof}
+
+The factor $1/(1-\gamma)$ is the effective horizon. Errors in a value network can be amplified by the length of the task, which is the formal version of the horizon problem of Chapter~\ref{ch:agi}, and the reason that search at decision time, which shortens the horizon over which the network is trusted, helps so much.
+
+\section{Policy improvement}
+
+Value iteration works on values and extracts a policy at the end. Policy iteration alternates two steps: evaluate the current policy by solving the linear system (\ref{eq:rlbellpi}), then improve it by acting greedily. Write $Q^\pi(s,a)=r(s,a)+\gamma\E[V^\pi(s')\mid s,a]$ for the action value function\index{Q function}.
+
+\begin{theorem}[Policy improvement]\label{thm:rlimprove}
+Let $\pi'$ be any policy such that $\sum_a\pi'(a\mid s)Q^\pi(s,a)\ge V^\pi(s)$ for every state $s$. Then $V^{\pi'}(s)\ge V^\pi(s)$ for every $s$. If $\pi'$ is greedy with respect to $Q^\pi$ and no state improves strictly, then $\pi$ is optimal.
+\end{theorem}
+
+\begin{proof}
+The hypothesis says $T^{\pi'}V^\pi\ge V^\pi$ pointwise. The operator $T^{\pi'}$ is monotone, since it averages with nonnegative weights, so applying it repeatedly gives $(T^{\pi'})^kV^\pi\ge V^\pi$ for all $k$. By Theorem~\ref{thm:rlcontraction} the left side converges to $V^{\pi'}$. If $\pi'$ is greedy and nothing improves, then $T^{\pi'}V^\pi=V^\pi$, so $V^\pi$ is the fixed point of $T^{\pi'}$, that is $V^{\pi'}=V^\pi$, and $TV^\pi=T^{\pi'}V^\pi=V^\pi$ because $\pi'$ is greedy. Thus $V^\pi$ is the fixed point of $T$, which is $V^\star$.
+\end{proof}
+
+If each improvement step chooses a deterministic greedy policy and the algorithm stops when no state improves strictly, then every earlier round strictly raises the value of some state, so no policy recurs, and with finitely many deterministic policies policy iteration stops after finitely many rounds. The theorem also explains self play. AlphaZero's search produces, at each position, a distribution over moves that is better than the raw network policy. Training the network toward the search distribution is an approximate policy improvement step, and training the value head toward game outcomes is an approximate policy evaluation step. Self play training is thus approximate policy iteration (Chapter~\ref{ch:alphazero}); the theorem guarantees improvement only for exact evaluation and improvement steps.
+
+\section{Learning from samples: temporal differences}
+
+Dynamic programming needs the transition probabilities. Reinforcement learning\index{reinforcement learning} does not: in its model free form it replaces the expectation in the Bellman operator with a sample. Suppose the agent follows $\pi$, is in state $s$, receives reward $r$ and moves to $s'$. The quantity $r+\gamma V(s')$ is an unbiased estimate of $(T^\pi V)(s)$, and the temporal difference\index{temporal difference} update of \citet{sutton1988} moves $V(s)$ a small step toward it,
+\begin{equation}\label{eq:rltd}
+V(s)\leftarrow V(s)+\alpha_t\,\delta_t,\qquad \delta_t=r+\gamma V(s')-V(s).
+\end{equation}
+This is the stochastic approximation of \citet{robbins1951} applied to the fixed point equation $V=T^\pi V$ (Chapter~\ref{ch:sgd}). Given $s_t=s$, the error $\delta_t$ has conditional mean $(T^\pi V)(s)-V(s)$, which is zero at every state exactly when $V=V^\pi$.
+
+For control we need action values. The optimal action value function satisfies $Q^\star(s,a)=r(s,a)+\gamma\E[\max_{a'}Q^\star(s',a')\mid s,a]$, and Q learning\index{Q learning} is its sampled version,
+\begin{equation}\label{eq:rlq}
+Q(s,a)\leftarrow Q(s,a)+\alpha_t\Big\{r+\gamma\max_{a'}Q(s',a')-Q(s,a)\Big\}.
+\end{equation}
+
+\begin{theorem}[Convergence of Q learning, \citealp{watkins1992}]\label{thm:rlq}
+Suppose rewards are bounded, the step sizes satisfy $\alpha_t\in[0,1)$, and, with probability one, every pair $(s,a)$ is updated infinitely often and the step sizes used at each pair satisfy $\sum_t\alpha_t=\infty$ and $\sum_t\alpha_t^2<\infty$. Then the iterates of (\ref{eq:rlq}) converge to $Q^\star$ with probability one.
+\end{theorem}
+
+We sketch why. Write the update as $Q(s,a)\leftarrow Q(s,a)+\alpha_t\{(T_QQ)(s,a)-Q(s,a)+\eta_t\}$, where $T_Q$ is the Bellman optimality operator on action values and $\eta_t$ is the difference between the sampled target and its conditional mean. The operator $T_Q$ is a $\gamma$ contraction in the supremum norm by the argument of Theorem~\ref{thm:rlcontraction}. The noise $\eta_t$ is a bounded martingale difference. The two step size conditions are those of Robbins and Monro: the first lets the iterate travel any distance, the second makes the accumulated noise converge. A stochastic approximation driven by a contraction and perturbed by such noise converges to the fixed point.
+
+The remarkable feature of Theorem~\ref{thm:rlq} is that it says nothing about how actions are chosen, beyond requiring that all of them be tried. Q learning is off policy\index{off policy}: it learns the value of the greedy policy while following any sufficiently exploratory one. This is what allows learning from stored experience, from the games of other players and from logged human data.
+
+\subsection*{On policy and off policy: the cliff}
+
+The on policy counterpart replaces the maximum in (\ref{eq:rlq}) by the value of the action actually taken next, $Q(s',a')$. The algorithm is called SARSA after the five quantities $(s,a,r,s',a')$ in its update. It learns the value of the policy it is following, exploration included.
+
+The difference is easy to see in the cliff walking problem of \citet{sutton2018}, an episodic task that, like the two examples that follow, is undiscounted ($\gamma=1$, with zero value at terminal states). An agent crosses a grid of 4 rows and 12 columns from the bottom left to the bottom right. Every step costs one. The cells between start and goal along the bottom row are a cliff: stepping into one pays a total reward of $-100$ for that transition, not an additional cost on top of the usual step, and returns the agent to the start. Both learners explore by choosing a random action one time in ten.
+
+Figure~\ref{fig:rlcliff} shows the outcome, averaged over 60 runs of 500 episodes. Q learning learns the optimal path, which runs along the edge of the cliff in 13 steps. But while it is still exploring, a random step from that path falls off, and its average return over the last 100 episodes is $-49.6$. SARSA learns a longer path that keeps away from the edge, because it is evaluating the policy that sometimes stumbles, and its average return while learning is $-27.1$. Neither is wrong. Q learning has found the best policy for an agent that will stop exploring. SARSA aims at the best policy for the agent that it is. The distinction matters whenever errors made during learning are paid for in the real world, which for a general agent is always.
+
+\fig{chrl_cliff}{Cliff walking. Left: return per episode while learning, smoothed over 20 episodes, each window plotted at its first episode, and averaged over 60 runs. Right: greedy paths at the end of one run. Q learning walks the edge; SARSA keeps away from it.}{fig:rlcliff}
+
+\subsection*{Bootstrapping against waiting for the outcome}
+
+The temporal difference target $r+\gamma V(s')$ uses the current estimate at the next state. This is called bootstrapping. The alternative is to wait until the episode ends and move $V(s)$ toward the realized return, which is the Monte Carlo method. The Monte Carlo target is unbiased and noisy. The bootstrapped target is biased while $V$ is wrong and much less noisy, since it depends on one random step and not on a whole trajectory.
+
+The standard illustration is a random walk on five states in a row \citep{sutton2018}. The walk starts in the middle, moves left or right with equal probability, and ends off either end, with a reward of one on the right and zero on the left. The true values are $1/6,2/6,\ldots,5/6$. Figure~\ref{fig:rltd} shows the root mean squared error of each method as episodes accumulate, for several step sizes. After 100 episodes temporal difference learning with step size $0.05$ has an error of $0.038$. The best of the Monte Carlo runs, with step size $0.02$, has $0.085$. Larger steps learn faster and settle at a higher error, for both methods. Bootstrapping wins here because it exploits the Markov structure: the value of a state is learned from the values of its neighbors and not only from the outcomes that happened to follow it. AlphaZero trains its value network on game outcomes, which is the Monte Carlo choice, and relies on search to supply what bootstrapping supplies here.
+
+\figw{chrl_td}{Random walk on five states. Root mean squared error across the five states, averaged over 100 runs, for temporal difference learning (solid) and Monte Carlo (dashed) at three step sizes each.}{fig:rltd}{0.85}
+
+\subsection*{Maximization bias and double Q learning}
+
+The maximum in the Q learning update has a statistical cost. Estimated action values are noisy, and the largest of several noisy estimates tends to be the one with the luckiest noise.
+
+\begin{proposition}[Maximization bias]\label{prop:rlmaxbias}
+Let $\hat Q(a)$ be unbiased estimates of $Q(a)$ for $a=1,\ldots,m$. Then $\E\max_a\hat Q(a)\ge\max_aQ(a)$. If $\hat Q_A$ and $\hat Q_B$ are two independent sets of unbiased estimates and $a^\star=\argmax_a\hat Q_A(a)$, then $\E\,\hat Q_B(a^\star)\le\max_aQ(a)$.
+\end{proposition}
+
+\begin{proof}
+For each fixed $a$, $\max_{a'}\hat Q(a')\ge\hat Q(a)$, so $\E\max_{a'}\hat Q(a')\ge Q(a)$; now maximize over $a$. For the second claim condition on $\hat Q_A$. By independence $\E[\hat Q_B(a^\star)\mid\hat Q_A]=Q(a^\star)\le\max_aQ(a)$, and taking expectations gives the second inequality.
+\end{proof}
+
+A single estimator overestimates the value of the best action, and the double estimator, which chooses with one sample and evaluates with another, errs on the low side. Double Q learning\index{double Q learning} \citep{vanhasselt2010} keeps two tables, updates one of them at random at each step, and uses the other to value the action that the first prefers.
+
+Figure~\ref{fig:rldoubleq} shows the effect in a small problem from \citet{sutton2018}. From the start state the agent can go right, which ends the episode with reward zero, or left, to a state with ten actions each of which ends the episode with a reward drawn from $\N(-0.1,1)$. Going left loses $0.1$ on average and is a mistake. An agent that explores one time in ten should go left 5 percent of the time. Q learning goes left as much as 94.5 percent of the time in the early episodes, because the maximum of ten noisy estimates of $-0.1$ tends to be positive, and over the last 20 of 300 episodes it still does so 12 percent of the time. Double Q learning starts near 50 percent, the rate of an uninformed choice, and falls to $6.6$ percent over the same last 20 episodes.
+
+\figw{chrl_doubleq}{Maximization bias. Percentage of episodes in which the agent takes the action that leads to ten noisy and slightly unfavorable outcomes, averaged over 2000 runs.}{fig:rldoubleq}{0.85}
+
+The lesson reaches beyond tables. Any agent that ranks many candidates by a noisy score and reports the score of the winner will overstate it. This is the winner's curse of auctions, the optimism of a trading rule chosen from many backtests, and the reason that Chapter~\ref{ch:verify} argues that the verifier which selects an answer should not be the one that certifies it.
+
+\subsection*{Function approximation}
+
+Tables do not scale. With a value function $V_w$ carried by a network the temporal difference update becomes $w\leftarrow w+\alpha\,\delta_t\nabla_wV_w(s)$, and the guarantees of this chapter weaken. Theorem~\ref{thm:rlcontraction} is a statement about the supremum norm, and fitting a network is a projection in a weighted squared error norm, in which the Bellman operator need not be a contraction. \citet{tsitsiklis1997} prove convergence for linear approximation when states are sampled from the policy being evaluated, and give examples of divergence when they are not. Three ingredients together, function approximation, bootstrapping and off policy data, are enough to make learning unstable, and each is hard to give up. The deep Q network of \citet{mnih2015}, which learned to play Atari games from pixels, kept all three and tamed them by engineering: targets computed from a slowly updated copy of the network, and updates drawn from a large store of past experience. A theory of comparable generality to Theorem~\ref{thm:rlq} for deep networks is still missing, and it is one of the places where, in the words of Chapter~\ref{ch:agi}, theorems run out.
+
+\section{Policy gradients}
+
+Value based methods learn $Q$ and act greedily. Policy based methods parameterize the policy directly, $\pi_\theta(a\mid s)$, and climb the gradient of expected return $J(\theta)=\E_{\pi_\theta}[R(\tau)]$, where $\tau=(s_0,a_0,s_1,a_1,\ldots)$ is a trajectory and $R(\tau)$ its total reward. When the action is a token and the policy is a language model, this is the usual choice.
+
+\begin{theorem}[Policy gradient]\label{thm:rlpg}
+For an episodic problem,
+\begin{equation}\label{eq:rlpg}
+\nabla_\theta J(\theta)=\E_{\pi_\theta}\Big[\sum_{t}\nabla_\theta\log\pi_\theta(a_t\mid s_t)\,\big(G_t-b(s_t)\big)\Big],
+\end{equation}
+where $G_t=\sum_{k\ge t}r_k$ is the return from time $t$ and $b$ is any function of the state.
+\end{theorem}
+
+\begin{proof}
+The probability of a trajectory is $p_\theta(\tau)=p(s_0)\prod_t\pi_\theta(a_t\mid s_t)p(s_{t+1}\mid s_t,a_t)$, and only the policy terms depend on $\theta$, so $\nabla_\theta\log p_\theta(\tau)=\sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)$. By the score identity $\nabla_\theta\E_\theta[R]=\E_\theta[R\,\nabla_\theta\log p_\theta]$,
+\[
+\nabla_\theta J=\E\Big[\sum_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)\sum_kr_k\Big].
+\]
+Rewards earned before time $t$ are functions of the history $h_t$ up to $s_t$, and since $a_t$ is drawn from $\pi_\theta(\cdot\mid s_t)$ given $h_t$, $\E[\nabla_\theta\log\pi_\theta(a_t\mid s_t)\mid h_t]=\nabla_\theta\sum_a\pi_\theta(a\mid s_t)=0$. So they drop out and $\sum_kr_k$ may be replaced by $G_t$. The same identity shows that subtracting $b(s_t)$ changes nothing in expectation.
+\end{proof}
+
+The estimator that uses a single sampled trajectory in (\ref{eq:rlpg}) is REINFORCE \citep{williams1992}. The baseline $b$ does not alter the mean of the gradient, but it can alter its variance enormously, and with it the behavior of the algorithm. Figure~\ref{fig:rlpg} trains a softmax policy on a ten armed bandit whose mean rewards are drawn from $\N(4,1)$, with unit conditional reward variance and step size $0.1$. With the running average reward as baseline, the fraction of runs that choose the best arm, averaged over the last 100 of 1500 steps, is $0.82$. With no baseline it stalls near $0.49$. Almost every reward is positive, so without a baseline almost every action taken is reinforced, and the policy tends to commit early to whichever arm it happened to sample. Both estimators are unbiased. Only one of them is useful.
+
+\figw{chrl_pg}{REINFORCE on a ten armed bandit with mean rewards near 4, averaged over 200 runs. Curves show the fraction of runs that choose the best arm. Subtracting a baseline leaves the expected gradient unchanged; with rewards near 4 it removes most of the gradient variance.}{fig:rlpg}{0.85}
+
+Taking the baseline to be a learned value function, $b(s)=V_w(s)$, and replacing $G_t$ by the one step estimate $r_t+\gamma V_w(s_{t+1})$ gives the actor critic\index{actor critic} family: the actor is the policy, the critic is the value function, and the weight on each score is the temporal difference error $\delta_t$ of (\ref{eq:rltd}). With $\gamma=1$ and an exact critic the substitution leaves the expectation in (\ref{eq:rlpg}) unchanged; for a discounted objective the $t$th term also carries a factor $\gamma^t$, which implementations usually drop. The policy and value heads of AlphaZero's network play the roles of an actor and a critic. The methods used to train large language models by reinforcement are policy gradient methods with a baseline, either a learned critic or the average reward of a group of sampled answers, and with terms that keep each update close to the previous policy and the policy close to a fixed reference.
+
+\section{Entropy regularization and the soft Bellman equation}
+
+The penalty toward a fixed reference has an exact theory. Fix a reference policy $\pi_{\text{ref}}$ that gives positive probability to every action and penalize departures from it by the Kullback Leibler divergence, with a weight $\beta>0$ on the penalty. In a single state with action values $Q(a)$ the problem is
+\begin{equation}\label{eq:rlsoft}
+\max_\pi\;\sum_a\pi(a)Q(a)-\beta\,\mathrm{KL}(\pi\,\|\,\pi_{\text{ref}}).
+\end{equation}
+
+\begin{proposition}[Soft maximum]\label{prop:rlsoft}
+The maximizer of (\ref{eq:rlsoft}) is the exponential tilt $\pi^\star(a)\propto\pi_{\text{ref}}(a)\exp\{Q(a)/\beta\}$, and the maximum value is $\beta\log\sum_a\pi_{\text{ref}}(a)\exp\{Q(a)/\beta\}$.
+\end{proposition}
+
+\begin{proof}
+Let $Z=\sum_a\pi_{\text{ref}}(a)e^{Q(a)/\beta}$ and $\pi^\star=\pi_{\text{ref}}e^{Q/\beta}/Z$. For any $\pi$,
+\[
+\mathrm{KL}(\pi\,\|\,\pi^\star)=\sum_a\pi(a)\log\frac{\pi(a)}{\pi_{\text{ref}}(a)}-\frac1\beta\sum_a\pi(a)Q(a)+\log Z.
+\]
+Hence the objective equals $\beta\{\log Z-\mathrm{KL}(\pi\,\|\,\pi^\star)\}$, which is maximized, at the value $\beta\log Z$, when $\pi=\pi^\star$.
+\end{proof}
+
+Applying the proposition at every state turns (\ref{eq:rlbellopt}) into the soft Bellman equation\index{soft Bellman equation},
+\begin{equation}\label{eq:rlsoftbell}
+V(s)=\beta\log\sum_a\pi_{\text{ref}}(a\mid s)\exp\big\{Q(s,a)/\beta\big\},
+\end{equation}
+with $Q(s,a)=r(s,a)+\gamma\,\E[V(s')\mid s,a]$. As $\beta\to0$ the log sum becomes a maximum and (\ref{eq:rlbellopt}) returns. As $\beta\to\infty$ the agent follows $\pi_{\text{ref}}$. The soft operator is still a $\gamma$ contraction, since the log sum of exponentials is nonexpansive in the supremum norm, so everything in Theorem~\ref{thm:rlcontraction} carries over. Proposition~\ref{prop:rlsoft} is the same calculation as the Gibbs variational principle behind variational inference (Chapter~\ref{ch:vi}) and behind the regularized objective of Chapter~\ref{ch:rlhf}. Read as Bayes rule, $\pi_{\text{ref}}$ is a prior over actions, $\exp(Q/\beta)$ is a factor proportional to the likelihood of an auxiliary optimality event, and the optimal policy is a posterior. Maximum entropy reinforcement learning \citep{haarnoja2018} is the case of a uniform $\pi_{\text{ref}}$.
+
+\section{What reinforcement learning supplies, and what it does not}
+
+For the program of Chapter~\ref{ch:agi}, reinforcement learning supplies the planning half. It assigns credit over long horizons through the Bellman recursion. It learns from outcomes without being told the right action, which is what allows a system to exceed its teachers. And through the policy improvement theorem it gives a mechanism for open ended progress.
+
+Three things it does not supply. It does not supply the reward: every theorem above takes $r$ as given. It does not supply experience cheaply: Theorem~\ref{thm:rlq} needs every state and action to be visited infinitely often, and deep reinforcement learning methods often need millions of episodes. And it does not supply safety during learning, as the cliff shows. Bayesian reinforcement learning (Chapter~\ref{ch:dp}) addresses the second by exploring where the posterior is uncertain. Chapters~\ref{ch:rlhf} and~\ref{ch:verify} address the first: where the reward comes from, and how we can know that it is right.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Value functions are fixed points of Bellman operators, which are $\gamma$ contractions in the supremum norm; value iteration converges geometrically.
+\item Errors in an approximate value function can be amplified by the effective horizon $1/(1-\gamma)$.
+\item Acting greedily on the value of a policy never makes it worse; self play in AlphaZero is approximate policy iteration.
+\item Q learning is stochastic approximation of the Bellman optimality equation and converges under the Robbins and Monro step size conditions; it is off policy, and SARSA is its on policy counterpart.
+\item Bootstrapped targets trade a little bias for a large reduction in variance; the maximum of noisy estimates is biased upward, and double estimators remove the optimism.
+\item The policy gradient is an expectation of scores weighted by returns; a baseline leaves it unbiased and, well chosen, reduces variance.
+\item With a Kullback Leibler penalty the maximum in the Bellman equation becomes a log sum of exponentials and the optimal policy is an exponential tilt of the reference policy.
+\end{itemize}
+
+\section*{Notes and further reading}
+Dynamic programming is from \citet{bellman1957}. Temporal difference learning is from \citet{sutton1988}, Q learning and its convergence from \citet{watkins1992}, and REINFORCE from \citet{williams1992}. The standard text, from which the cliff walking example is taken, is \citet{sutton2018}. Maximum entropy methods are developed in \citet{haarnoja2018}. Double Q learning is from \citet{vanhasselt2010}, the analysis of temporal differences with function approximation from \citet{tsitsiklis1997}, and the deep Q network from \citet{mnih2015}. The figures are produced by \texttt{part12.py} and \texttt{part13.py}.
+
+\begin{exercises}
+\item Prove the inequality $|\max_af(a)-\max_ag(a)|\le\max_a|f(a)-g(a)|$ used in Theorem~\ref{thm:rlcontraction}.
+\item Show that $V^\pi=(I-\gamma P_\pi)^{-1}r_\pi$, where $P_\pi$ is the transition matrix under $\pi$ and $r_\pi$ the expected one step reward, and that the inverse exists for $\gamma<1$.
+\item Give an example with two states showing that the bound of Corollary~\ref{cor:rlgreedy} cannot be improved in general.
+\item Show that the log sum of exponentials $f(x)=\beta\log\sum_a\pi_{\text{ref}}(a)e^{x_a/\beta}$ satisfies $|f(x)-f(y)|\le\max_a|x_a-y_a|$, and deduce that the soft Bellman operator is a contraction.
+\item In the cliff walking problem let the exploration probability decay as $1/k$ in episode $k$. Compare by simulation the paths that SARSA and Q learning learn after 500 episodes, and explain what visitation and step size conditions an argument that both reach the optimal path would require.
+\item For a softmax policy $\pi_\theta(a)\propto e^{\theta_a}$ on a bandit, show that $\nabla_{\theta_j}\log\pi_\theta(a)=\mathbb{1}\{a=j\}-\pi_\theta(j)$, and find the constant baseline that minimizes the total variance (the trace of the covariance matrix) of the REINFORCE estimator.
+\item For an episodic problem with $\gamma=1$, derive the actor critic update from Theorem~\ref{thm:rlpg} by showing that $\E[\delta_t\mid s_t,a_t]=Q^\pi(s_t,a_t)-V^\pi(s_t)$ when the critic is exact.
+\end{exercises}

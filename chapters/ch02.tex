@@ -1,0 +1,113 @@
+\chapter{Bayes: The Engine of Learning}\label{ch:bayes}
+
+\section{The joint distribution is the model}
+
+A Bayesian model is a joint probability distribution over everything that is unknown and everything that will be observed. Write $y$ for data, $\theta$ for parameters, and $\tilde y$ for future observations. The model is $p(\tilde y, y, \theta) = p(\tilde y \mid y, \theta)\,p(y\mid\theta)\,p(\theta)$. Every inferential statement follows from the rules of probability:
+\begin{align}
+p(\theta \mid y) &= \frac{p(y\mid\theta)\,p(\theta)}{p(y)}, \qquad p(y) = \int p(y\mid\theta)\,p(\theta)\,d\theta, \label{eq:bayesrule}\\
+p(\tilde y \mid y) &= \int p(\tilde y\mid y,\theta)\, p(\theta\mid y)\, d\theta. \label{eq:predictive}
+\end{align}
+Equation \eqref{eq:bayesrule} is Bayes' rule\index{Bayes' rule}; the denominator $p(y)$ is the marginal likelihood\index{marginal likelihood} or evidence. Equation \eqref{eq:predictive} is the posterior predictive\index{posterior predictive} distribution, which is what an AI system should output when asked to forecast.
+
+The appeal of this formulation for AI is that it separates \emph{what} we believe from \emph{how} we compute it. The model specifies the beliefs. Algorithms (conjugate updating, MCMC, variational methods, generative networks) compute or approximate the integrals. When the approximation is poor we can improve the algorithm without changing the beliefs, and when the beliefs are wrong we can change the model without rewriting the algorithm.
+
+\section{Conjugate learning}
+
+When prior and likelihood belong to a conjugate pair the posterior is available in closed form. For a normal mean with known variance, $n$ conditionally independent observations $y_i\mid\theta \sim \N(\theta,\sigma^2)$ with sample mean $\bar y$, and a prior $\theta\sim\N(\mu_0,\tau_0^2)$, the posterior is normal with
+\begin{equation}
+\frac{1}{\tau_n^2} = \frac{1}{\tau_0^2} + \frac{n}{\sigma^2}, \qquad \mu_n = \tau_n^2\left(\frac{\mu_0}{\tau_0^2} + \frac{n\bar y}{\sigma^2}\right).
+\end{equation}
+Precisions add, and the posterior mean is a precision weighted average of the prior mean and the sample mean. Figure~\ref{fig:priorpost} shows the familiar picture: the posterior mean lies between the prior mean and the sample mean, and the posterior is narrower than either the prior or the likelihood.
+
+\fig{ch02_prior_post}{Prior, likelihood and posterior for a normal mean. The posterior precision is the sum of the prior and data precisions.}{fig:priorpost}
+
+As $n$ grows the posterior concentrates at the true value at rate $n^{-1/2}$ (Figure~\ref{fig:concentration}). This is the Bernstein von Mises phenomenon: in regular models the posterior is asymptotically normal, centered at the maximum likelihood estimate, with covariance equal to the inverse total Fisher information $(nI(\theta_0))^{-1}$, where $I(\theta_0)$ is the Fisher information of one observation at the true value $\theta_0$. Much of what is distinctive about Bayesian AI therefore happens in finite samples and in models that are not regular: high dimensional models, models with latent variables, and models such as deep networks whose parameters are not identified.
+
+\fig{ch02_concentration}{Posterior concentration for a normal mean. The 95 percent credible band shrinks at rate $n^{-1/2}$ around the true value.}{fig:concentration}
+
+\section{Predictive distributions and the danger of plug in}
+
+A common shortcut replaces the posterior in \eqref{eq:predictive} by a point mass at an estimate $\hat\theta$, producing the plug in predictive $p(\tilde y\mid y,\hat\theta)$. The shortcut ignores parameter uncertainty and therefore understates risk. For normal data with unknown mean and variance and the reference prior $p(\mu,\sigma^2)\propto\sigma^{-2}$, the exact predictive is a Student $t$ distribution with $n-1$ degrees of freedom, location $\bar y$ and scale $s\sqrt{1+1/n}$, where $\bar y$ is the sample mean and $s^2=\sum_{i=1}^n(y_i-\bar y)^2/(n-1)$ the sample variance. Figure~\ref{fig:predictive} compares its tails with the plug in normal. With three observations the probability of a five standard deviation move is several orders of magnitude larger under the predictive than under the plug in. In finance and in safety critical AI this difference is the difference between a sensible system and a fragile one.
+
+\fig{ch02_predictive}{Predictive tails on a log scale. The Student $t$ predictive accounts for uncertainty in both mean and variance; the plug in normal does not.}{fig:predictive}
+
+\section{Decisions and expected utility}
+
+Learning is valuable only because it improves decisions. Savage's axioms imply that a coherent decision maker acts as if maximizing expected utility\index{expected utility} under a subjective probability, and the Bayes action\index{Bayes action} \eqref{eq:bayesaction} is the result. A canonical example is the Kelly criterion\index{Kelly criterion}. A gambler with wealth $W$ can bet a fraction $\omega$ on a bet that pays $b$ to one with win probability $p$. With logarithmic utility the expected growth rate is
+\begin{equation}
+G(\omega) = p\log(1+b\omega) + (1-p)\log(1-\omega),
+\end{equation}
+maximized at $\omega^\star = \max\{0,\,p - (1-p)/b\}$ \citep{kelly1956}, which is positive exactly when the bet is favorable, $pb>1-p$. Figure~\ref{fig:kelly} plots $G$ for three bets. Betting more than about $2\omega^\star$ produces negative growth even though each bet has positive expectation. When $p$ is unknown and must be learned, the Bayesian gambler replaces $p$ by its posterior mean in the first order condition, which, under a prior centered on a fair bet, shrinks the bet toward zero when information is scarce. We return to Kelly betting in Chapter~\ref{ch:finance}.
+
+\fig{ch02_kelly}{Expected log growth for three favorable bets. Dots mark the Kelly fractions. Overbetting turns a favorable game into a losing one.}{fig:kelly}
+
+\section{Hierarchical models}
+
+The most important structural idea in Bayesian modeling is the hierarchy. Suppose we observe groups $j=1,\dots,J$ with group means $\theta_j$, summarized by sample means $\bar y_j\mid\theta_j\sim\N(\theta_j,\sigma_j^2)$ with known variances $\sigma_j^2$, conditionally independent across groups given the $\theta_j$. Rather than estimating each $\theta_j$ separately, we model $\theta_j\mid\mu,\tau \sim \N(\mu,\tau^2)$ and place a prior on $(\mu,\tau)$. Given the hyperparameters, the posterior mean of $\theta_j$ is
+\begin{equation}
+\E[\theta_j\mid y,\mu,\tau] = (1-\kappa_j)\,\bar y_j + \kappa_j\,\mu, \qquad \kappa_j = \frac{\sigma_j^2}{\sigma_j^2+\tau^2},
+\end{equation}
+a compromise between the group's own data and the population mean. The shrinkage weight $\kappa_j$ is large when the group is noisy or the population is homogeneous. This is the James Stein phenomenon in Bayesian form: in three or more dimensions with a common known sampling variance, the James Stein rule, which shrinks toward a fixed point by a data dependent amount, dominates the separate estimates in total squared error.
+
+Hierarchies are everywhere in AI. A deep network is a hierarchy of representations; a mixture of experts\index{mixture of experts} is a hierarchy of gates and experts; a prior fitted network\index{prior fitted network} is trained on a hierarchy of tasks and datasets; a language model\index{language model} fine tuned for a domain is a hierarchy of general and specific parameters. In Chapter~\ref{ch:regularization} we will see that global local shrinkage\index{global local shrinkage} priors such as the horseshoe\index{horseshoe} are hierarchical models\index{hierarchical model} with one local scale parameter per coefficient, together with a global scale.
+
+\section{Empirical Bayes and Tweedie's formula}
+
+When the hyperparameters of a hierarchy are estimated from the data, the result is empirical Bayes\index{empirical Bayes}. A beautiful formula, published by \citet{robbins1956}, who credited it to Tweedie, and popularized by \citet{efron2011}, expresses the posterior mean in terms of the marginal density. If $y\mid\theta\sim\N(\theta,\sigma^2)$ and $\theta$ has any proper prior $p(\theta)$, with $\phi_\sigma$ the $\N(0,\sigma^2)$ density, then
+\begin{equation}\label{eq:tweedie}
+\begin{split}
+\E[\theta\mid y] &= y + \sigma^2\,\frac{d}{dy}\log m(y),\\
+m(y) &= \int \phi_\sigma(y-\theta)\,p(\theta)\,d\theta.
+\end{split}
+\end{equation}
+Tweedie's formula\index{Tweedie's formula} says that the Bayes correction to the observation is $\sigma^2$ times the score of the marginal density. Since $m$ can be estimated from many observations, the formula converts a deconvolution problem into a density estimation problem. Its modern descendant is denoising score matching\index{score matching}, the training principle behind diffusion models\index{diffusion model}: a network that learns $\nabla\log m$ at many noise levels can denoise, and therefore generate. The first author's 1991 paper \citep{polson1991} gave an exact representation of the posterior mean in a location model for priors that are normal scale mixtures, which include heavy tailed priors such as the Cauchy, an early result of Tweedie type.
+
+\section{Model comparison and Lindley's paradox}
+
+The marginal likelihood\index{marginal likelihood} $p(y\mid M)$ scores a model $M$ by its average predictive performance over the prior. The ratio $p(y\mid M_1)/p(y\mid M_0)$ is the Bayes factor\index{Bayes factor}. Because the marginal likelihood averages over the prior, it automatically penalizes complexity: a model that spreads prior mass over many parameter values pays for the values that the data do not support. This is Bayesian Occam's razor.
+
+The razor has a famous edge. Test $H_0:\theta=0$ against $H_1:\theta\sim\N(0,\tau^2)$ with $\bar y\sim\N(\theta,1/n)$, and suppose the observed $z=\sqrt n\,\bar y$ is held fixed as $n$ grows. The Bayes factor\index{Bayes factor} in favor of $H_0$ is
+\begin{equation}
+B_{01} = \sqrt{1+n\tau^2}\,\exp\left(-\frac{z^2}{2}\,\frac{n\tau^2}{1+n\tau^2}\right),
+\end{equation}
+which tends to infinity. A result that is ``significant at the one percent level'' becomes overwhelming evidence \emph{for} the null when the sample is large enough. Figure~\ref{fig:lindley} shows the posterior probability of $H_0$ for three fixed $z$ values. Lindley's paradox\index{Lindley's paradox} \citep{lindley1957} is not a flaw in Bayes; it is a reminder that a fixed $p$ value means different things at different sample sizes, which matters for the enormous data sets of modern AI.
+
+\fig{ch02_lindley}{Lindley's paradox with $\tau=1$ and equal prior odds. At fixed $z$, the posterior probability of the point null rises to one as the sample grows.}{fig:lindley}
+
+\section{Why Bayes for AI}
+
+We close with five reasons that a Bayesian foundation is useful for AI, each of which is developed later in the book.
+
+\begin{enumerate}[itemsep=2pt]
+\item \emph{Regularization is prior information.} Ridge, lasso, dropout and weight decay are all priors, and seeing them as priors tells us how to set their strength (Chapters~\ref{ch:dlbayes} and \ref{ch:regularization}).
+\item \emph{Uncertainty is part of the output.} A prediction without a measure of uncertainty cannot support a decision with asymmetric costs. Predictive distributions, credible intervals and quantile networks provide it (Chapters~\ref{ch:gbc} and \ref{ch:tabpfn}).
+\item \emph{Latent variables make algorithms fast.} Augmenting a model with hidden variables turns hard problems into sequences of easy ones: weighted least squares, conjugate updates, simple Gibbs steps (Chapters~\ref{ch:augmentation} and \ref{ch:fastcompute}).
+\item \emph{Sequential learning is natural.} Particle filters and particle learning update beliefs one observation at a time (Chapter~\ref{ch:particle}).
+\item \emph{Decisions are the goal.} Expected utility maximization unifies prediction, control and game play (Chapters~\ref{ch:gbcmeu} and \ref{ch:dp}).
+\end{enumerate}
+
+There are also costs. Bayesian computation can be slow; priors in high dimensions behave in unintuitive ways; and the posterior of an overparameterized network is a strange object. Much of this book is about algorithms that reduce those costs.
+
+\subsection*{Toward AGI}
+
+Proposition~\ref{prop:agibayes} shows that the agent of greatest universal intelligence acts optimally under a Bayesian mixture over models of the world. Everything in this chapter, priors, posteriors, predictive distributions and expected utility, is therefore not one option among several for a general agent. It is the definition of the learning half of AGI, and the rest of the book concerns how to approximate it.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Bayes' rule separates beliefs (the model) from computation (the algorithm).
+\item Predictive distributions, not plug in estimates, should be the output of a forecasting system.
+\item Hierarchical models shrink noisy estimates toward a common value and, with the amount of shrinkage estimated from the data, can dominate separate estimates.
+\item Tweedie's formula turns denoising into estimation of a score, the principle behind diffusion models.
+\end{itemize}
+
+\section*{Notes and further reading}
+Hierarchical models and the James Stein phenomenon are treated in every modern Bayesian text; Efron's account of Tweedie's formula \citep{efron2011} is the best entry to empirical Bayes. Lindley's paradox \citep{lindley1957} has generated a large literature on the calibration of Bayes factors and $p$ values. The Kelly criterion \citep{kelly1956} links information theory to betting and reappears in Chapter~\ref{ch:finance}.
+
+\begin{exercises}
+\item Derive the posterior for the normal mean with known variance by completing the square.
+\item Show that the predictive distribution of a new observation under the normal model with reference prior $p(\mu,\sigma^2)\propto\sigma^{-2}$ is Student $t$ with $n-1$ degrees of freedom, location $\bar y$ and scale $s\sqrt{1+1/n}$.
+\item Prove that the Kelly fraction maximizes $G(\omega)$ and that $G(2\omega^\star)\approx 0$ for small edges. Interpret this result.
+\item Prove Tweedie's formula \eqref{eq:tweedie} by differentiating $m(y)$ under the integral sign.
+\item In the hierarchical normal model, show that the shrinkage weight $\kappa_j$ is the weight that the conditional posterior mean places on the prior mean, and derive the marginal likelihood for $\tau^2$ with $\mu$ held fixed.
+\item Reproduce Figure~\ref{fig:lindley} and add, for each $z$, a curve for the posterior probability implied by the BIC approximation $B_{01}\approx\sqrt n\,e^{-z^2/2}$ to the Bayes factor. For each $z$, at what sample size do the two posterior probabilities agree to two decimal places?
+\end{exercises}

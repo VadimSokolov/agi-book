@@ -1,0 +1,56 @@
+\chapter{AI in Finance}\label{ch:finance}
+
+\section{A difficult domain}
+
+Finance is a hard test for AI. Signals are weak, data are nonstationary, and the act of exploiting a pattern tends to remove it. Yet the domain is also rich in data and has a clear objective: wealth, or its utility. The tools of this book apply naturally. Bayesian learning handles the weak signals; shrinkage handles the many predictors; expected utility\index{expected utility} handles the decision; and deep architectures handle the nonlinear interactions that linear factor models miss.
+
+\section{Estimation risk and the efficient frontier}
+
+Markowitz portfolio theory \citep{markowitz1952} chooses weights to minimize variance for a target mean return. With known means and covariances the efficient frontier\index{efficient frontier} is a hyperbola in mean and standard deviation. With estimated inputs, the optimizer exploits estimation error: it overweights assets whose sample means are high by chance. Figure~\ref{fig:frontier} computes the frontier for 25 simulated assets with a three factor structure and heavy tailed idiosyncratic returns, once with sample estimates and once with Bayesian shrinkage of means toward their average and of the covariance toward a scaled identity. The sample frontier is optimistic; the shrinkage frontier is more modest. Shrinkage is a prior, and the Bayesian investor who uses the predictive distribution of returns rather than plug in estimates takes on less leverage, as the predictive arguments of Chapter~\ref{ch:bayes} imply.
+
+\fig{ch27_frontier}{Efficient frontiers from sample estimates and from Bayesian shrinkage estimates for 25 simulated assets.}{fig:frontier}
+
+\section{Kelly betting and the growth of wealth}
+
+The Kelly criterion\index{Kelly criterion} of Chapter~\ref{ch:bayes} maximizes the long run growth rate of wealth. Figure~\ref{fig:kellypaths} simulates 30 sequences of 1000 even money bets with win probability 0.55, at half Kelly, Kelly, double Kelly and triple Kelly. Kelly gives the highest median growth. Half Kelly retains about 75 percent of the expected log growth in this example while reducing volatility. Double Kelly has a growth rate near zero, and triple Kelly loses money in about nineteen sequences out of twenty, despite every bet having positive expectation. When the win probability $p$ is estimated rather than known, expected log growth is linear in $p$, so the Bayesian Kelly fraction for an even money bet is $\max\{0,2\E[p\mid\text{data}]-1\}$; a prior centered at one half shrinks it below the plug in fraction, giving a principled reason for fractional Kelly.
+
+\fig{ch27_kelly_paths}{Log wealth under four betting fractions: median and 10 to 90 percent bands over 30 simulated sequences.}{fig:kellypaths}
+
+\section{Deep learning for asset returns}
+
+In \citet{heaton2017} the first author of this book and coauthors introduced deep portfolio theory\index{deep portfolio theory}: use an autoencoder to find a low dimensional representation of the returns of an index's constituents, and build portfolios from it that track the index or improve on it. In \citet{feng2024} and related work the first author of this book and coauthors used deep networks on firm characteristics to forecast returns and to construct characteristic sorted factors. The standard evaluation sorts stocks into deciles by their forecast and measures the realized return of each decile portfolio out of sample.
+
+Figure~\ref{fig:deciles} illustrates the evaluation on simulated data in which expected returns depend on two characteristics through an interaction, a momentum\index{momentum} like effect present only in one half of the cross section, plus a quadratic term. A network with two hidden ReLU\index{ReLU} layers of 16 units each, trained on 2000 stocks and tested on 1000 others, produces deciles whose realized returns increase more steeply than those of a linear model, because the linear model cannot represent the interaction. The spread between the top and bottom decile is the return of a long short strategy. In real data the effects are smaller and the noise larger, so the same picture appears with much less contrast, and regularization decides whether the network beats the linear model at all.
+
+\fig{ch27_deciles}{Out of sample decile portfolios sorted on deep and linear forecasts for simulated returns with an interaction effect.}{fig:deciles}
+
+\section{Volatility, jumps and high frequency data}
+
+Much of the first author's early work in finance was on Bayesian inference for stochastic volatility\index{stochastic volatility} \citep{jpr1994}, a model in which the log variance of returns follows an autoregression. MCMC methods for latent volatility paths made the model estimable, and particle methods (Chapter~\ref{ch:particle}) made it usable in real time. Jumps in returns and in spot volatility \citep{ejp2003} capture crashes and the sudden rises in volatility that follow them, and for option prices they raise implied volatilities, most at short maturities. Deep learning adds to this toolkit in high frequency settings, where the order book is a spatiotemporal object (Chapter~\ref{ch:spatiotemporal}) and nonlinear models of short term price moves can be trained on very large samples \citep{dixon2019}.
+
+\section{Decisions, not predictions}
+
+The central lesson for AI in finance is the one emphasized throughout this book: the goal is a decision under uncertainty, not a forecast. A forecast that is right on average but wrong in the tails can ruin an investor. Expected utility\index{expected utility}, with a predictive distribution that includes parameter uncertainty and heavy tails, is the right objective. Generative Bayesian computation\index{generative Bayesian computation} (Chapters~\ref{ch:gbc} and \ref{ch:gbcmeu}) delivers such distributions and decisions together.
+
+\subsection*{Toward AGI}
+
+Markets are an environment with real stakes, noisy rewards and adversaries who adapt. They punish overconfidence quickly, which makes finance a demanding test of whether an agent's uncertainty is honest.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Estimation risk makes sample efficient frontiers too optimistic; shrinkage helps.
+\item Kelly betting maximizes growth; fractional Kelly trades growth for safety.
+\item Deep forecasts are evaluated by out of sample decile portfolios.
+\item Finance demands decisions under heavy tailed uncertainty, not point forecasts.
+\end{itemize}
+
+\section*{Notes and further reading}
+Stochastic volatility is \citet{jpr1994}, jumps \citet{ejp2003}; deep portfolios \citet{heaton2017}; deep factors \citet{feng2024}; high frequency \citet{dixon2019}; the Kelly criterion \citet{kelly1956}. The figures are produced by \texttt{part6.py}.
+
+\begin{exercises}
+\item Derive the minimum variance frontier in closed form and verify the formula used in Figure~\ref{fig:frontier}.
+\item Show that half Kelly achieves three quarters of the Kelly growth rate to second order in the edge.
+\item Compute the Bayesian Kelly fraction for an even money bet when the win probability has a Beta$(a,b)$ posterior.
+\item Fit a linear model with an explicit interaction term to the simulated data of Figure~\ref{fig:deciles} and compare it with the network. What does this say about feature engineering versus depth?
+\item Describe a particle learning algorithm for a stochastic volatility model with an unknown persistence parameter.
+\end{exercises}

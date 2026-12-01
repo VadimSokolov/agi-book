@@ -1,0 +1,79 @@
+\chapter{Recurrent Networks and State Space Models}\label{ch:rnn}
+
+\section{Memory}
+
+A sequence model must remember. A recurrent neural network\index{recurrent neural network} carries a hidden state forward in time,
+\begin{equation}
+h_t = \sigma(Wh_{t-1}+Ux_t+b), \qquad \hat y_t = g(Vh_t),
+\end{equation}
+so that $h_t$ summarizes the past. This is a nonlinear state space model\index{state space model} with a deterministic state equation, and its statistical ancestor is the Kalman filter\index{Kalman filter} of Chapter~\ref{ch:particle}. Recurrent networks dominated sequence modeling until the transformer\index{transformer} replaced recurrence with attention\index{attention}. In the last few years recurrence has returned in the form of structured state space models, which combine the linear time inference of recurrence with the parallel training of attention. This chapter explains why recurrence is hard to train, why linear recurrences escape that difficulty, and how all of this connects to filtering.
+
+\section{Vanishing and exploding gradients}
+
+Backpropagation through time computes the gradient of a loss at time $T$ with respect to the state at time $t$ by the chain rule,
+\begin{equation}
+\begin{gathered}
+\frac{\partial h_T}{\partial h_t} = J_TJ_{T-1}\cdots J_{t+1},\\
+J_s=\operatorname{diag}\big(\sigma'(Wh_{s-1}+Ux_s+b)\big)\,W.
+\end{gathered}
+\end{equation}
+The gradient of the loss with respect to $h_t$ is the transpose of this Jacobian applied to the gradient with respect to $h_T$. For a linear recurrence the product is $W^{T-t}$, whose size is governed by the spectral radius of $W$. Figure~\ref{fig:rnngrad} shows the gradient norm propagated back through a linear recurrence with an orthogonal matrix scaled to four spectral radii. Below one the gradient vanishes exponentially, so the network cannot learn long range dependencies; above one it explodes. For scaled orthogonal matrices, as in the figure, only at exactly one does it persist; a nondiagonalizable matrix with spectral radius one can still produce polynomial growth. Nonlinear activations with derivatives below one make vanishing worse.
+
+\fig{chrnn_gradients}{Gradient norms propagated back through a linear recurrence, for four spectral radii.}{fig:rnngrad}
+
+The long short term memory (LSTM\index{LSTM}) architecture \citep{hochreiter1997} addresses vanishing gradients\index{vanishing gradient} with a cell state updated additively and controlled by multiplicative gates; in the now standard form, with the forget gate added by \citet{gers2000}, $c_t=f_t\odot c_{t-1}+i_t\odot\tilde c_t$, where $\odot$ is the elementwise product, $i_t$ the input gate and $\tilde c_t$ the candidate cell state. When the forget gate $f_t$ stays near one, information and gradients flow through many steps nearly unchanged, since the direct path multiplies the gate values over time. Gated recurrent units \citep{cho2014} simplify the same idea. From the statistical side, the forget gate is a learned, input dependent discount factor, analogous to one minus the time varying Kalman gain, which sets how much of the old estimate is kept.
+
+\section{A linear recurrence is a convolution}
+
+The Kalman filter\index{Kalman filter} for a scalar linear Gaussian state space model with state equation $x_t=a\,x_{t-1}+\eta_t$ and observation equation $y_t=x_t+\epsilon_t$ (the local level model is $a=1$) has, in steady state, the update $m_t=(1-K)a\,m_{t-1}+Ky_t$ with constant gain $K$. Unrolling,
+\begin{equation}
+m_t = \sum_{j\ge0}K\big((1-K)a\big)^j\,y_{t-j},
+\end{equation}
+a convolution of the observations with an exponentially decaying kernel. Figure~\ref{fig:kalmanconv} confirms that the filter output and the convolution coincide once the gain has converged. This identity is the key to modern state space models\index{state space model}: a linear time invariant recurrence can be computed either sequentially, at constant cost per step, which is ideal for generation, or as a convolution over the whole sequence, which can be parallelized with fast Fourier transforms, which is ideal for training.
+
+\fig{chrnn_kalman}{A Kalman filter and its steady state convolution representation give the same estimates.}{fig:kalmanconv}
+
+\section{Structured state space models}
+
+Structured state space sequence models (S4) and their successors \citep{gu2022s4} use a continuous time linear system $\dot h=Ah+Bx$, $y=Ch$, discretized with a learned step size, with a carefully structured matrix $A$ whose eigenvalues give a rich family of decaying and oscillating kernels. Figure~\ref{fig:ssmkernels} shows impulse responses of a few diagonal modes: slow decay for long memory, fast decay for short memory, and damped oscillations for periodic structure. A layer with many such modes, mixed by learned output weights, can represent dependencies over thousands of steps. The gradient carried by a mode with discrete eigenvalue $\lambda$ still decays like $|\lambda|^j$ over $j$ steps, but the decay rates are parameters to learn and can sit close to the unit circle, and no activation derivatives in the recurrence shrink the gradient\index{vanishing gradient} further.
+
+\fig{chrnn_ssm_kernels}{Impulse responses of four diagonal modes of a linear state space layer.}{fig:ssmkernels}
+
+Selective state space models\index{state space model} such as Mamba\index{Mamba} \citep{gu2023mamba} make the parameters $B$, $C$ and the step size depend on the input, so the model can decide what to remember and what to forget, like an LSTM\index{LSTM}'s gates. The recurrence is then no longer time invariant, and the convolution trick is replaced by a parallel scan. The reported Mamba model with three billion parameters matches its evaluated transformer baselines on language modeling and downstream tasks, with inference cost linear in sequence length.
+
+\section{Recurrence, attention and filtering}
+
+The three main sequence architectures can be compared through the lens of filtering.
+\begin{itemize}[itemsep=2pt]
+\item A \emph{recurrent network} compresses the past into a fixed size state, as a filter does with a sufficient statistic. Its memory is bounded, and what it forgets is lost.
+\item A \emph{transformer} keeps the whole past and retrieves from it by attention, a kernel smoother (Chapter~\ref{ch:transformers}). Its memory grows with the sequence; full attention does work quadratic in the sequence length in aggregate, and linear in the length per new token with cached keys and values.
+\item A \emph{state space model} keeps a large structured state updated linearly, a high dimensional Kalman filter with learned dynamics. Its memory is bounded but rich.
+\end{itemize}
+Particle learning\index{particle learning} (Chapter~\ref{ch:particle}) suggests a fourth option that is just beginning to be explored: a state that carries not only a summary of the latent process but also sufficient statistics\index{sufficient statistics} for the parameters, so that the model learns its own dynamics in context. Hybrid architectures that interleave attention\index{attention} and state space layers already exploit the complementary strengths of retrieval and compression.
+
+\section{Applications}
+
+Recurrent and state space models\index{state space model} remain the natural choice for streaming data with long memory: audio, sensor streams, physiological signals, and financial time series at high frequency. Our deep learning models for traffic and trading (Chapter~\ref{ch:spatiotemporal}) combined a sparse selection of sensors and lags with nonlinear layers, and recurrent or temporal convolutional components are the natural memory module in such architectures. In finance, a stochastic volatility\index{stochastic volatility} model is a nonlinear state space model, and the particle filters\index{particle filter} used for it since the 1990s are the probabilistic counterparts of the recurrent networks used today.
+
+\subsection*{Toward AGI}
+
+Agents act in time, and the belief state that a Bellman recursion requires is a filtering distribution. State space models make that explicit, and they scale linearly with the length of the history, which matters when the horizon is long.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Recurrent networks compress the past into a fixed size state.
+\item Repeated multiplication makes gradients vanish or explode.
+\item Linear time invariant recurrences are convolutions, trainable in parallel.
+\item State space models revive recurrence with learned decay rates.
+\end{itemize}
+
+\section*{Notes and further reading}
+LSTMs are from \citet{hochreiter1997}; structured state space models from \citet{gu2022s4}; selective state spaces from \citet{gu2023mamba}. The Kalman filter connection runs through Chapter~\ref{ch:particle}.
+
+\begin{exercises}
+\item Show that for a linear recurrence with diagonalizable $W$ of spectral radius $\rho(W)$ the Jacobian norm $\|W^{T-t}\|$ behaves like $\rho(W)^{T-t}$ for large $T-t$, and that the gradient norm does too unless the gradient with respect to $h_T$ is orthogonal to every right eigenvector of $W$ whose eigenvalue has modulus $\rho(W)$.
+\item Derive the steady state Kalman gain for the local level model with state variance $q$ and observation variance $r$.
+\item Consider the diagonal discrete time linear state space layer $h_t=\operatorname{diag}(\lambda)h_{t-1}+bx_t$, $y_t=c^\top h_t$, with zero initial state. Show that with eigenvalues $|\lambda_k|<1$ the layer has impulse response $\sum_kc_k\lambda_k^jb_k$ at lag $j\ge0$, and compute its discrete time Fourier transform.
+\item Implement an LSTM cell in NumPy and train it to remember a bit over 50 steps. Compare with a plain recurrent network.
+\item Explain how a parallel scan computes all prefix products of a sequence of $2\times2$ matrices in logarithmic depth.
+\end{exercises}

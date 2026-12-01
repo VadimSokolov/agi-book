@@ -1,0 +1,58 @@
+\chapter{Causal Inference and AI}\label{ch:causal}
+
+\section{Prediction is not intervention}
+
+A model that predicts well can still be useless for decisions. Hospitals that treat the sickest patients most aggressively can see worse outcomes among the treated, because prioritizing sicker patients can create an association between treatment and worse outcomes, and a predictive model trained on such data can learn that treatment is associated with death. To decide whether to treat, we need the effect of an intervention, not an association. Causal inference provides the language for such questions, and modern AI provides flexible tools for estimating the functions that causal estimators require. Our book on Bayesian causality \citep{ps2026causal} develops these ideas at length; this chapter gives the essentials.
+
+\section{Potential outcomes}
+
+For each unit, define two potential outcomes: $Y(1)$ under treatment and $Y(0)$ under control. The individual effect is $Y(1)-Y(0)$, and the average treatment effect is $\tau=\E[Y(1)-Y(0)]$. Only one potential outcome is observed for each unit, so causal inference is a missing data problem \citep{rubin1974}. If treatment $T$ is independent of the potential outcomes given covariates $X$ (unconfoundedness) and every unit has a positive probability of either treatment (overlap), then
+\begin{equation}
+\tau = \E\big[\mu_1(X)-\mu_0(X)\big], \qquad \mu_t(x)=\E[Y\mid X=x,T=t],
+\end{equation}
+and the effect is identified from the observed data. Under unconfoundedness and overlap, the propensity score $e(x)=\Prob(T=1\mid X=x)$ summarizes the confounding: conditioning on it alone suffices \citep{rosenbaum1983}.
+
+\section{An example with confounding}
+
+We simulate 2000 units with a covariate $X\sim\N(0,1)$, treatment probability $e(X)=\sigma(1.5X)$ with $\sigma$ the logistic function, and outcome $Y=0.5+1.2X+\tau(X)T+\epsilon$ with a heterogeneous conditional effect $\tau(x)=1+0.8\tanh x$. Units with large $X$ are more likely to be treated and also have larger outcomes, so treatment and outcome are confounded. Figure~\ref{fig:overlap} shows the propensity scores of the two groups: they overlap, but treated units are concentrated at high scores. Figure~\ref{fig:causalest} compares three estimators of the average effect, whose true value in the sample is 0.98. The naive difference in means is 2.63, badly biased by confounding. Regression adjustment, which models the outcome as linear in $X$ and $T$, gives 1.04. Inverse probability weighting, $\hat\tau=\frac1n\sum_i\big(\frac{T_i}{e(X_i)}-\frac{1-T_i}{1-e(X_i)}\big)Y_i$, gives 1.14, unbiased with the true propensities but noisier, because units with extreme propensities receive large weights.
+
+\fig{chcausal_overlap}{Distributions of the propensity score among treated and control units.}{fig:overlap}
+
+\fig{chcausal_estimates}{Three estimates of the average treatment effect against the true value (dotted).}{fig:causalest}
+
+Doubly robust estimators \citep{robins1994} combine the outcome model and the propensity model and remain consistent if either is correct. Double machine learning \citep{chernozhukov2018} uses flexible learners for both nuisance functions with sample splitting to avoid overfitting bias. These methods made modern AI useful for causal questions by separating the prediction tasks, which machine learning does well, from the causal contrast, which requires care.
+
+\section{Bayesian causal inference}
+
+The Bayesian approach models the potential outcomes directly and treats the unobserved ones as parameters to be imputed. With a flexible prior on the response surfaces, such as a Gaussian process\index{Gaussian process}, Bayesian additive regression trees \citep{hill2011}, or a neural network with a shrinkage prior, the posterior distribution of $\mu_1(x)-\mu_0(x)$ gives both the average effect and the conditional effects with uncertainty. Figure~\ref{fig:cate} fits a Bayesian linear model on random Fourier features of $X$ using the same feature basis for the main effect and for its interaction with treatment, and plots the posterior of the conditional effect. The posterior mean recovers the shape of $\tau(x)$, and the credible band widens at the ends of the covariate range, where overlap is weaker and few units of one group are available.
+
+\fig{chcausal_cate}{Posterior mean and 90 percent credible band for the conditional average treatment effect.}{fig:cate}
+
+Two design choices matter in practice. First, the prior on the treatment effect function should be separate from the prior on the prognostic function, and typically more strongly shrunk toward homogeneity, as in Bayesian causal forests \citep{hahn2020}. Otherwise regularization of the outcome model induces bias in the effect. Second, the propensity score can be included as a covariate in the outcome model, which protects against a form of regularization induced confounding. Our book on Bayesian causality \citep{ps2026causal} argues that, done this way, Bayesian methods provide a coherent alternative to double machine learning, with uncertainty quantification that does not rely on asymptotic approximations.
+
+\section{Causality in AI systems}
+
+Causal reasoning appears throughout AI. Recommendation and advertising systems are randomized experiments at enormous scale, and bandit algorithms (Chapter~\ref{ch:go}) are adaptive experiments. Reinforcement learning from logged data requires off policy evaluation, which in its simplest form is inverse probability weighting over action sequences. Interpretability methods (Chapter~\ref{ch:ice}) ask counterfactual questions of a model. And when AI is used to validate scientific laws, as in our work on the Stefan Boltzmann law (Chapter~\ref{ch:science}), the law is framed as a causal statement about how outcomes respond to interventions on their causes.
+
+\subsection*{Toward AGI}
+
+A general agent acts, and to predict the effect of an action it needs causal and not merely associational knowledge. Interventions are what distinguish a world model from a description of data.
+
+\section*{Key ideas}
+\begin{itemize}[itemsep=2pt]
+\item Causal effects compare potential outcomes, only one of which is observed.
+\item Unconfoundedness and overlap identify average effects from observational data.
+\item Bayesian methods impute missing potential outcomes and give conditional effects with uncertainty.
+\item Separate priors for prognostic and treatment effect functions avoid regularization bias.
+\end{itemize}
+
+\section*{Notes and further reading}
+Potential outcomes go back to Neyman's 1923 analysis of randomized agricultural experiments \citep[translated in][]{neyman1990} and were developed for observational studies by \citet{rubin1974}. Propensity scores are from \citet{rosenbaum1983}, BART for causal inference from \citet{hill2011}, and Bayesian causal forests from \citet{hahn2020}.
+
+\begin{exercises}
+\item Show that under unconfoundedness and overlap the inverse probability weighted estimator, computed with the true propensity score, is unbiased for the average treatment effect when the potential outcomes have finite means.
+\item Derive the augmented inverse probability weighted estimator and show that it is consistent if either the outcome model or the propensity model is correct.
+\item In the simulation of Figure~\ref{fig:causalest}, explain why regression adjustment is nearly unbiased even though the effect is heterogeneous.
+\item Fit separate Bayesian models for treated and control units and compare the resulting conditional effect estimates with Figure~\ref{fig:cate} near the ends of the covariate range.
+\item Formulate off policy evaluation of a chess engine's opening choices from logged games as an inverse probability weighting problem: specify the logging policy, the target policy, the support condition that links them, and the game reward used as the observed outcome.
+\end{exercises}
